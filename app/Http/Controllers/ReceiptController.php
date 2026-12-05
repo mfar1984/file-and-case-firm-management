@@ -66,7 +66,7 @@ class ReceiptController extends Controller
             ->get(['id', 'invoice_no', 'case_id', 'total'])
             ->filter(function($invoice) {
                 // Additional filter: exclude invoices with zero outstanding balance
-                $previousPayments = Receipt::where('tax_invoice_id', $invoice->id)->sum('amount_paid');
+                $previousPayments = Receipt::where('tax_invoice_id', $invoice->id)->where('status', '!=', 'cancelled')->sum('amount_paid');
                 $outstandingBalance = max($invoice->total - $previousPayments, 0);
                 return $outstandingBalance > 0; // Only show invoices with outstanding balance
             });
@@ -88,7 +88,7 @@ class ReceiptController extends Controller
             $invoice = TaxInvoice::with(['case', 'items'])->find($request->integer('from_invoice'));
             if ($invoice) {
                 // Calculate real outstanding balance by deducting previous payments
-                $previousPayments = Receipt::where('tax_invoice_id', $invoice->id)->sum('amount_paid');
+                $previousPayments = Receipt::where('tax_invoice_id', $invoice->id)->where('status', '!=', 'cancelled')->sum('amount_paid');
                 $realOutstandingBalance = max($invoice->total - $previousPayments, 0);
                 
                 $prefillData = [
@@ -125,45 +125,49 @@ class ReceiptController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
-
-            // Generate receipt number
-            $receiptNo = Receipt::generateReceiptNumber();
-
-            // Auto-determine case_id if not provided
-            $caseId = $validated['case_id'];
-            if (!$caseId && $validated['tax_invoice_id']) {
-                $invoice = TaxInvoice::find($validated['tax_invoice_id']);
-                if ($invoice && $invoice->case_id) {
-                    $caseId = $invoice->case_id;
+            $receipt = DB::transaction(function () use ($validated) {
+                // Auto-determine case_id if not provided
+                $caseId = $validated['case_id'];
+                if (!$caseId && $validated['tax_invoice_id']) {
+                    $invoice = TaxInvoice::find($validated['tax_invoice_id']);
+                    if ($invoice && $invoice->case_id) {
+                        $caseId = $invoice->case_id;
+                    }
                 }
-            }
 
-            // Create receipt
-            $receipt = Receipt::create([
-                'receipt_no' => $receiptNo,
-                'case_id' => $caseId,
-                'quotation_id' => $validated['quotation_id'] ?? null,
-                'tax_invoice_id' => $validated['tax_invoice_id'] ?? null,
-                'receipt_date' => $validated['receipt_date'],
-                'payment_reference' => $validated['payment_reference'] ?? null,
-                'payment_method' => $validated['payment_method'],
-                'bank_name' => $validated['bank_name'] ?? null,
-                'cheque_number' => $validated['cheque_number'] ?? null,
-                'transaction_id' => $validated['transaction_id'] ?? null,
-                'amount_paid' => $validated['amount_paid'],
-                'outstanding_balance' => $validated['outstanding_balance'],
-                'payment_notes' => $validated['payment_notes'] ?? null,
-                'status' => 'confirmed',
-            ]);
-
-            // Update related entities
-            if ($validated['tax_invoice_id']) {
-                $invoice = TaxInvoice::find($validated['tax_invoice_id']);
-                if ($invoice) {
-                    $this->syncInvoicePaymentStatus($invoice, $receipt);
+                // Lock order: the invoice, then the receipt counter (inside createWithNumber),
+                // as in ClientAccountController, so two receipts never get the same number
+                // and each sees the other when the invoice's balance is worked out.
+                if ($validated['tax_invoice_id'] && TaxInvoice::whereKey($validated['tax_invoice_id'])->exists()) {
+                    TaxInvoice::lockForPayment((int) $validated['tax_invoice_id']);
                 }
-            }
+
+                $receipt = Receipt::createWithNumber([
+                    'case_id' => $caseId,
+                    'quotation_id' => $validated['quotation_id'] ?? null,
+                    'tax_invoice_id' => $validated['tax_invoice_id'] ?? null,
+                    'receipt_date' => $validated['receipt_date'],
+                    'payment_reference' => $validated['payment_reference'] ?? null,
+                    'payment_method' => $validated['payment_method'],
+                    'bank_name' => $validated['bank_name'] ?? null,
+                    'cheque_number' => $validated['cheque_number'] ?? null,
+                    'transaction_id' => $validated['transaction_id'] ?? null,
+                    'amount_paid' => $validated['amount_paid'],
+                    'outstanding_balance' => $validated['outstanding_balance'],
+                    'payment_notes' => $validated['payment_notes'] ?? null,
+                    'status' => 'confirmed',
+                ]);
+
+                // Update related entities
+                if ($validated['tax_invoice_id']) {
+                    $invoice = TaxInvoice::find($validated['tax_invoice_id']);
+                    if ($invoice) {
+                        $this->syncInvoicePaymentStatus($invoice, $receipt);
+                    }
+                }
+
+                return $receipt;
+            }, 3);
 
             // Log receipt creation
             activity()
@@ -177,13 +181,10 @@ class ReceiptController extends Controller
                 ])
                 ->log("Receipt {$receipt->receipt_no} created");
 
-            DB::commit();
-
             return redirect()->route('receipt.show', $receipt->id)
                 ->with('success', 'Receipt created successfully');
 
         } catch (\Exception $e) {
-            DB::rollBack();
             return back()->withInput()->withErrors(['error' => 'Failed to create receipt: ' . $e->getMessage()]);
         }
     }
@@ -288,35 +289,43 @@ class ReceiptController extends Controller
         ]);
 
         try {
-            DB::beginTransaction();
+            DB::transaction(function () use ($receipt, $validated) {
+                // Lock the invoices this receipt is moved from and to (lowest id first), before the
+                // receipt row, so a receipt saved for the same invoice meanwhile is counted.
+                $invoiceIds = collect([$receipt->tax_invoice_id, $validated['tax_invoice_id'] ?? null])
+                    ->filter()->map(fn ($id) => (int) $id)->unique()->sort()->values();
+                $invoiceIds->each(fn ($id) => TaxInvoice::lockForPayment($id));
+                $receipt = Receipt::whereKey($receipt->id)->lockForUpdate()->firstOrFail();
 
-            // Update receipt
-            $receipt->update($validated);
+                // Update receipt
+                $receipt->update($validated);
 
-            // Update related entities status
-            if ($validated['quotation_id']) {
-                $quotation = Quotation::find($validated['quotation_id']);
-                if ($quotation) {
-                    if ($validated['outstanding_balance'] <= 0) {
-                        $quotation->update(['status' => 'converted']);
+                // Update related entities status
+                if ($validated['quotation_id']) {
+                    $quotation = Quotation::find($validated['quotation_id']);
+                    if ($quotation) {
+                        if ($validated['outstanding_balance'] <= 0) {
+                            $quotation->update(['status' => 'converted']);
+                        }
                     }
                 }
-            }
 
-            if ($validated['tax_invoice_id']) {
-                $invoice = TaxInvoice::find($validated['tax_invoice_id']);
-                if ($invoice) {
-                    $this->syncInvoicePaymentStatus($invoice, $receipt);
+                if ($validated['tax_invoice_id']) {
+                    $invoice = TaxInvoice::find($validated['tax_invoice_id']);
+                    if ($invoice) {
+                        $this->syncInvoicePaymentStatus($invoice, $receipt);
+                    }
                 }
-            }
 
-            DB::commit();
+                // The invoice it was moved off owes again what this receipt paid.
+                $invoiceIds->reject(fn ($id) => $id === (int) ($validated['tax_invoice_id'] ?? 0))
+                    ->each(fn ($id) => TaxInvoice::syncPaymentStatus($id));
+            }, 3);
 
             return redirect()->route('receipt.show', $receipt->id)
                 ->with('success', 'Receipt updated successfully');
 
         } catch (\Exception $e) {
-            DB::rollBack();
             return back()->withInput()->withErrors(['error' => 'Failed to update receipt: ' . $e->getMessage()]);
         }
     }
@@ -347,7 +356,14 @@ class ReceiptController extends Controller
                 ])
                 ->log("Receipt {$receipt->receipt_no} deleted");
 
-            $receipt->delete();
+            DB::transaction(function () use ($receipt) {
+                TaxInvoice::lockForPayment($receipt->tax_invoice_id);
+                $receipt->delete();
+                if ($receipt->tax_invoice_id) {
+                    // What this receipt paid is owed again.
+                    TaxInvoice::syncPaymentStatus((int) $receipt->tax_invoice_id);
+                }
+            }, 3);
 
             return response()->json([
                 'success' => true,
@@ -370,10 +386,7 @@ class ReceiptController extends Controller
      */
     private function syncInvoicePaymentStatus(TaxInvoice $invoice, Receipt $receipt): void
     {
-        $paid = (float) Receipt::where('tax_invoice_id', $invoice->id)->sum('amount_paid');
-        $outstanding = max(round((float) $invoice->total - $paid, 2), 0);
-
-        $receipt->update(['outstanding_balance' => $outstanding]);
-        $invoice->update(['status' => $outstanding <= 0 ? 'paid' : 'partially_paid']);
+        // Under the invoice lock, leaving out cancelled receipts (a voided client account transfer).
+        TaxInvoice::syncPaymentStatus($invoice->id, $receipt);
     }
 }

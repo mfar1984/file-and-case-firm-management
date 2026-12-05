@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Scopes\FirmScope;
 use App\Traits\HasFirmScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -216,6 +217,44 @@ class TaxInvoice extends Model
                 $taxInvoice->total_words = $taxInvoice->convertToWords($taxInvoice->total);
             }
         });
+    }
+
+    /**
+     * Lock the invoice row for a change to its receipts. Take this before inserting,
+     * cancelling or moving a receipt of the invoice (and before the receipt counter),
+     * so the invoice lock is the one gate for its receipts. Call inside a transaction.
+     */
+    public static function lockForPayment(?int $invoiceId): ?self
+    {
+        if (! $invoiceId) {
+            return null;
+        }
+
+        return static::withoutGlobalScope(FirmScope::class)->whereKey($invoiceId)->lockForUpdate()->first();
+    }
+
+    /**
+     * Work out what is still owed from the invoice's receipts (cancelled ones left out)
+     * and set the invoice status from that. Locks the invoice first; the receipts are
+     * summed with a locking read, which sees receipts committed after this transaction's
+     * snapshot (a plain read under MySQL REPEATABLE READ would not).
+     */
+    public static function syncPaymentStatus(int $invoiceId, ?Receipt $receipt = null): ?self
+    {
+        $invoice = static::lockForPayment($invoiceId);
+        if (! $invoice) {
+            return null;
+        }
+
+        $paid = (float) Receipt::withoutGlobalScope(FirmScope::class)
+            ->where('tax_invoice_id', $invoice->id)->where('status', '!=', 'cancelled')
+            ->sharedLock()->sum('amount_paid');
+        $outstanding = max(round((float) $invoice->total - $paid, 2), 0);
+
+        $receipt?->update(['outstanding_balance' => $outstanding]);
+        $invoice->update(['status' => $outstanding <= 0 ? 'paid' : ($paid > 0 ? 'partially_paid' : 'sent')]);
+
+        return $invoice;
     }
 
     public function getActivitylogOptions(): LogOptions

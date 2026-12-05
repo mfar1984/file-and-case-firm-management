@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Scopes\FirmScope;
+use App\Services\DocumentSequence;
 use App\Traits\HasFirmScope;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -152,13 +155,67 @@ class Receipt extends Model
         };
     }
 
+    public const NUMBER_PREFIX = 'RCP-';
+
     /**
-     * Generate receipt number
+     * Save a new receipt with the firm's next receipt number. The number is taken
+     * from the firm's counter under a row lock in the same transaction as the
+     * insert, so two receipts saved at the same time never get the same number.
+     *
+     * Lock order: the caller's own locks (case, banks), then the invoice
+     * (TaxInvoice::lockForPayment, taken by the caller), then the receipt counter.
      */
-    public static function generateReceiptNumber()
+    public static function createWithNumber(array $attributes): self
     {
-        $nextId = (self::max('id') ?? 0) + 1;
-        return 'RCP-' . str_pad((string)$nextId, 5, '0', STR_PAD_LEFT);
+        return DB::transaction(function () use ($attributes) {
+            $firmId = $attributes['firm_id'] ?? static::currentFirmId();
+            $attributes['firm_id'] = $firmId;
+            $attributes['receipt_no'] = static::generateReceiptNumber((int) $firmId);
+
+            return static::create($attributes);
+        });
+    }
+
+    /**
+     * Take the firm's next receipt number (RCP-00001). Use createWithNumber() to save
+     * a receipt; called on its own, this must run inside the transaction that saves it.
+     */
+    public static function generateReceiptNumber(?int $firmId = null): string
+    {
+        $firmId ??= (int) static::currentFirmId();
+
+        return DB::transaction(fn () => static::formatReceiptNumber(
+            DocumentSequence::take($firmId, 'receipt', static::highestReceiptNumber($firmId) + 1)
+        ));
+    }
+
+    public static function formatReceiptNumber(int $number): string
+    {
+        return self::NUMBER_PREFIX . str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    /** The highest RCP- number the firm has used (0 if none). */
+    public static function highestReceiptNumber(int $firmId): int
+    {
+        return (int) static::withoutGlobalScope(FirmScope::class)
+            ->where('firm_id', $firmId)
+            ->where('receipt_no', 'like', self::NUMBER_PREFIX . '%')
+            ->selectRaw('MAX(CAST(SUBSTR(receipt_no, ' . (strlen(self::NUMBER_PREFIX) + 1) . ') AS SIGNED)) as max_no')
+            ->value('max_no');
+    }
+
+    /** The firm a new receipt is saved under, as HasFirmScope assigns it. */
+    protected static function currentFirmId(): ?int
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return 1;
+        }
+        if ($user->hasRole('Super Administrator') && session('current_firm_id')) {
+            return (int) session('current_firm_id');
+        }
+
+        return $user->firm_id ? (int) $user->firm_id : null;
     }
 
     /**

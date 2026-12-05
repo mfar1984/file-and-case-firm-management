@@ -292,9 +292,11 @@ class ClientAccountController extends Controller
             if ($txn->receipt_id) {
                 $receipt = Receipt::withoutGlobalScope(FirmScope::class)->find($txn->receipt_id);
                 if ($receipt && $receipt->status !== 'cancelled') {
+                    // The invoice lock comes before the receipt row, as when a receipt is saved.
+                    TaxInvoice::lockForPayment($receipt->tax_invoice_id);
                     $receipt->update(['status' => 'cancelled']);
                     if ($receipt->tax_invoice_id) {
-                        $this->syncInvoiceStatus($receipt->tax_invoice_id);
+                        TaxInvoice::syncPaymentStatus($receipt->tax_invoice_id);
                     }
                 }
             }
@@ -309,8 +311,9 @@ class ClientAccountController extends Controller
 
     private function createOfficeReceipt(CourtCase $case, float $amount, string $date, ?TaxInvoice $invoice, array $data): Receipt
     {
-        $receipt = Receipt::create([
-            'receipt_no' => Receipt::generateReceiptNumber(),
+        // Lock order: invoice, then the receipt counter (inside createWithNumber).
+        TaxInvoice::lockForPayment($invoice?->id);
+        $receipt = Receipt::createWithNumber([
             'case_id' => $case->id,
             'tax_invoice_id' => $invoice?->id,
             'receipt_date' => $date,
@@ -324,24 +327,9 @@ class ClientAccountController extends Controller
         ]);
 
         if ($invoice) {
-            $this->syncInvoiceStatus($invoice->id, $receipt);
+            TaxInvoice::syncPaymentStatus($invoice->id, $receipt);
         }
 
         return $receipt;
-    }
-
-    private function syncInvoiceStatus(int $invoiceId, ?Receipt $receipt = null): void
-    {
-        $invoice = TaxInvoice::withoutGlobalScope(FirmScope::class)->find($invoiceId);
-        if (! $invoice) {
-            return;
-        }
-
-        $paid = (float) Receipt::withoutGlobalScope(FirmScope::class)
-            ->where('tax_invoice_id', $invoice->id)->where('status', '!=', 'cancelled')->sum('amount_paid');
-        $outstanding = max(round((float) $invoice->total - $paid, 2), 0);
-
-        $receipt?->update(['outstanding_balance' => $outstanding]);
-        $invoice->update(['status' => $outstanding <= 0 ? 'paid' : ($paid > 0 ? 'partially_paid' : 'sent')]);
     }
 }
