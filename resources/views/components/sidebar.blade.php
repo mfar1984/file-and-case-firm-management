@@ -1,9 +1,9 @@
 @php
     use App\Helpers\PermissionHelper;
-    $caseActive = request()->routeIs('case.index') || request()->routeIs('client.index') || request()->routeIs('partner.index');
+    $caseActive = request()->routeIs('case.index') || request()->routeIs('case.archive') || request()->routeIs('client.index') || request()->routeIs('partner.index');
     $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index');
     $gLedgerActive = request()->routeIs('general-ledger.index') || request()->routeIs('detail-transaction.index') || request()->routeIs('journal-report.index') || request()->routeIs('balance-sheet.index') || request()->routeIs('profit-loss.index') || request()->routeIs('trial-balance.index');
-    $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*');
+    $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.workflow.*') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*');
 @endphp
 
 <!-- Logo Section -->
@@ -71,6 +71,12 @@
         <a href="{{ route('case.index') }}" class="sidebar-submenu-item {{ request()->routeIs('case.index') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">description</span>
             <span class="text-xs">Case</span>
+        </a>
+        @endif
+        @if(PermissionHelper::hasPermission('view-cases'))
+        <a href="{{ route('case.archive') }}" class="sidebar-submenu-item {{ request()->routeIs('case.archive') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">inventory_2</span>
+            <span class="text-xs">Closed Files</span>
         </a>
         @endif
         @if(PermissionHelper::hasPermission('view-clients'))
@@ -232,6 +238,12 @@
         <a href="{{ route('settings.category') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.category') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">category</span>
             <span class="text-xs">Category</span>
+        </a>
+        @endif
+        @if(PermissionHelper::hasPermission('manage-firm-settings'))
+        <a href="{{ route('settings.workflow.index') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.workflow.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">checklist</span>
+            <span class="text-xs">Workflow</span>
         </a>
         @endif
         @if(PermissionHelper::hasPermission('manage-system-logs'))

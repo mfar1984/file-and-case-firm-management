@@ -1212,8 +1212,8 @@
                 }
                 this.$dispatch('open-modal', 'edit-opening-balance');
             },
-            deleteOpeningBalance(balanceId) {
-                if (!confirm('Are you sure you want to delete this opening balance?')) {
+            async deleteOpeningBalance(balanceId) {
+                if (!await appConfirm('Are you sure you want to delete this opening balance?')) {
                     return;
                 }
 
@@ -1382,16 +1382,16 @@
             this.isSubmitting = false;
         }
     }
-}" @open-modal.window="if ($event.detail === 'add-opening-balance') { open = true; loadExistingBankCodes(); }" @close-modal.window="open = false" x-show="open" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" x-cloak>
-    <div class="relative top-20 mx-auto p-5 border w-11/12 sm:max-w-lg shadow-lg rounded-md bg-white">
-        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-            <div class="sm:flex sm:items-start">
-                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                    <div class="flex items-center gap-x-2 mb-6 pl-1">
+}" @open-modal.window="if ($event.detail === 'add-opening-balance') { open = true; loadExistingBankCodes(); }" @close-modal.window="open = false" x-show="open" class="modal-overlay" x-cloak>
+    <div class="modal-panel max-w-lg">
+        <div class="">
+            <div class="">
+                <div class="">
+                    <div class="modal-header justify-start">
                         <span class="material-icons text-green-600 text-xl">account_balance</span>
-                        <h3 class="text-lg font-semibold text-gray-900">Add Opening Balance</h3>
-                    </div>
-                    <div class="border-b border-gray-200 mb-6"></div>
+                        <h3 class="modal-title mr-auto">Add Opening Balance</h3>
+                    <button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
+                    <div class="hidden"></div>
 
                     <form class="space-y-4" @submit.prevent="submitAddOpeningBalance()">
                         <div>
@@ -1444,12 +1444,12 @@
                 </div>
             </div>
         </div>
-        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-            <button @click="submitAddOpeningBalance()" type="button" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-md text-xs font-medium" :disabled="isSubmitting">
+        <div class="modal-footer flex-row-reverse justify-start">
+            <button @click="submitAddOpeningBalance()" type="button" class="btn btn-primary" :disabled="isSubmitting">
                 <span x-show="!isSubmitting">Add Balance</span>
                 <span x-show="isSubmitting">Adding...</span>
             </button>
-            <button @click="open = false" type="button" class="mt-3 bg-white text-gray-700 hover:bg-gray-50 px-3 py-1 rounded-md text-xs font-medium border border-gray-300 sm:mt-0 sm:ml-3">
+            <button @click="open = false" type="button" class="btn btn-secondary">
                 Cancel
             </button>
         </div>
@@ -1457,15 +1457,15 @@
 </div>
 
 <!-- Edit Opening Balance Modal -->
-<div x-data="{ open: false }" x-show="open" @open-modal.window="if ($event.detail === 'edit-opening-balance') open = true" @close-modal.window="if ($event.detail === 'edit-opening-balance') open = false" @keydown.escape.window="open = false" class="fixed inset-0 z-50 overflow-y-auto" style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div x-show="open" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 transition-opacity" aria-hidden="true">
+<div x-data="{ open: false }" x-show="open" @open-modal.window="if ($event.detail === 'edit-opening-balance') open = true" @close-modal.window="if ($event.detail === 'edit-opening-balance') open = false" @keydown.escape.window="open = false" class="modal-overlay" style="display: none;">
+    <div class="contents">
+        <div x-show="open" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
 
-        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+        <span class="hidden" aria-hidden="true">&#8203;</span>
 
-        <div id="edit-opening-balance" x-show="open" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100" x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full"
+        <div id="edit-opening-balance" x-show="open" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100" x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" class="modal-panel max-w-lg"
              x-data="{
                 editFormData: {
                     id: '',
@@ -1528,10 +1528,10 @@
                     });
                 }
             }" x-init="initEditForm()">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="w-full">
-                        <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Edit Opening Balance</h3>
+            <div class="">
+                <div class="">
+                    <div class="">
+                        <div class="modal-header"><h3 class="modal-title">Edit Opening Balance</h3><button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
 
                         <form class="space-y-4" @submit.prevent="submitEditOpeningBalance()">
 
@@ -1582,12 +1582,12 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button @click="submitEditOpeningBalance()" type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-md text-xs font-medium" :disabled="isSubmitting">
+            <div class="modal-footer flex-row-reverse justify-start">
+                <button @click="submitEditOpeningBalance()" type="button" class="btn btn-primary" :disabled="isSubmitting">
                     <span x-show="!isSubmitting">Update Balance</span>
                     <span x-show="isSubmitting">Updating...</span>
                 </button>
-                <button @click="open = false" type="button" class="mt-3 bg-white text-gray-700 hover:bg-gray-50 px-3 py-1 rounded-md text-xs font-medium border border-gray-300 sm:mt-0 sm:ml-3">
+                <button @click="open = false" type="button" class="btn btn-secondary">
                     Cancel
                 </button>
             </div>

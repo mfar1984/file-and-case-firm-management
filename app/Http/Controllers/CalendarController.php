@@ -165,7 +165,7 @@ class CalendarController extends Controller
 
         return [
             'court_hearings' => CalendarEvent::active()
-                ->byCategory('court_hearing')
+                ->whereIn('category', \App\Support\LegalConfig::courtCategories())
                 ->inDateRange($startOfMonth, $endOfMonth)
                 ->count(),
             'client_meetings' => CalendarEvent::active()
@@ -188,19 +188,7 @@ class CalendarController extends Controller
      */
     private function getCategoryColor($category)
     {
-        $colors = [
-            'court_hearing' => '#dc2626', // red-600
-            'consultation' => '#2563eb', // blue-600
-            'client_meeting' => '#2563eb', // blue-600
-            'document_filing' => '#d97706', // amber-600
-            'deadline' => '#d97706', // amber-600
-            'follow_up' => '#16a34a', // green-600
-            'payment' => '#7c3aed', // violet-600
-            'settlement' => '#059669', // emerald-600
-            'other' => '#6b7280', // gray-500
-        ];
-
-        return $colors[$category] ?? $colors['other'];
+        return \App\Support\LegalConfig::category($category)['color'];
     }
 
     /**

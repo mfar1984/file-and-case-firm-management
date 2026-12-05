@@ -73,8 +73,8 @@ function editPayee(id) {
     alert('Edit Payee ' + id + ' functionality will be implemented here');
 }
 
-function deletePayee(id) {
-    if (confirm('Are you sure you want to delete this payee?')) {
+async function deletePayee(id) {
+    if (await appConfirm('Are you sure you want to delete this payee?')) {
         fetch(`/settings/payee/${id}`, {
             method: 'DELETE',
             headers: {

@@ -33,6 +33,7 @@ class CourtCase extends Model
         'court_ref',
         'jurisdiction',
         'section',
+        'client_role',
         'initiating_document',
         // Conveyancing specific fields
         'name_of_property',
@@ -44,6 +45,8 @@ class CourtCase extends Model
         'filing_date' => 'date',
         'hearing_date' => 'date',
         'claim_amount' => 'decimal:2',
+        'closed_at' => 'date',
+        'retention_until' => 'date',
     ];
 
     /**
@@ -54,6 +57,26 @@ class CourtCase extends Model
     protected static function boot()
     {
         parent::boot();
+
+        // Closed date and file retention date follow the case status
+        static::saving(function ($case) {
+            if ($case->exists && ! $case->isDirty('case_status_id')) {
+                return;
+            }
+            $status = $case->case_status_id
+                ? CaseStatus::withoutGlobalScope(\App\Scopes\FirmScope::class)->find($case->case_status_id)
+                : null;
+
+            if ($status && \App\Support\LegalConfig::isClosedStatusName($status->name)) {
+                if (! $case->closed_at) {
+                    $case->closed_at = today();
+                    $case->retention_until = today()->addYears(\App\Support\LegalConfig::retentionYears($case->sectionCode()));
+                }
+            } else {
+                $case->closed_at = null;
+                $case->retention_until = null;
+            }
+        });
 
         static::creating(function ($case) {
             // Case number should be provided by controller
@@ -249,6 +272,24 @@ class CourtCase extends Model
         return $this->belongsTo(SectionType::class, 'section');
     }
 
+    /** Section code (CA, CVY, ...) whatever the firm scope, or null. */
+    public function sectionCode(): ?string
+    {
+        if (! $this->section) {
+            return null;
+        }
+        if (! is_numeric($this->section)) {
+            return strtoupper($this->section);
+        }
+
+        return SectionType::withoutGlobalScope(\App\Scopes\FirmScope::class)->whereKey($this->section)->value('code');
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
     public function createdBy()
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -278,6 +319,11 @@ class CourtCase extends Model
     public function timeline()
     {
         return $this->hasMany(CaseTimeline::class, 'case_id')->orderBy('event_date', 'asc');
+    }
+
+    public function workflow()
+    {
+        return $this->hasOne(CaseWorkflow::class, 'case_id');
     }
 
     public function calendarEvents()

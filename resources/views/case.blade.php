@@ -416,13 +416,13 @@ document.addEventListener('DOMContentLoaded', function() {
     updatePagination();
 
     // Handle status change buttons
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', async function(e) {
         if (e.target.classList.contains('change-status-btn')) {
             const caseId = e.target.dataset.caseId;
             const statusId = e.target.dataset.statusId;
             const statusName = e.target.dataset.statusName;
 
-            if (confirm('Are you sure you want to change the status to "' + statusName + '"?')) {
+            if (await appConfirm('Are you sure you want to change the status to "' + statusName + '"?')) {
                 // Add your status change logic here
                 console.log('Changing case', caseId, 'to status', statusId);
             }
@@ -633,20 +633,20 @@ function goToPage(page) {
 // Handle status change buttons (already in DOMContentLoaded above)
 document.addEventListener('DOMContentLoaded', function() {
     // Handle status change buttons
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', async function(e) {
         if (e.target.classList.contains('change-status-btn')) {
             const caseId = e.target.dataset.caseId;
             const statusId = e.target.dataset.statusId;
             const statusName = e.target.dataset.statusName;
             
-            if (confirm('Are you sure you want to change the status to "' + statusName + '"?')) {
+            if (await appConfirm('Are you sure you want to change the status to "' + statusName + '"?')) {
                 changeCaseStatus(caseId, statusId, statusName);
             }
         }
         if (e.target.closest('.delete-case-btn')) {
             const btn = e.target.closest('.delete-case-btn');
             const caseId = btn.dataset.caseId;
-            if (confirm('Delete this case? This action cannot be undone.')) {
+            if (await appConfirm('Delete this case? This action cannot be undone.')) {
                 deleteCase(caseId, btn);
             }
         }

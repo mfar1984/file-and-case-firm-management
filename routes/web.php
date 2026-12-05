@@ -93,6 +93,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/case', [CaseController::class, 'index'])->middleware('permission:view-cases')->name('case.index');
     Route::get('/case/create', [CaseController::class, 'create'])->middleware('permission:create-cases')->name('case.create');
     Route::post('/case', [CaseController::class, 'store'])->middleware('permission:create-cases')->name('case.store');
+    Route::get('/case-archive', [\App\Http\Controllers\CaseArchiveController::class, 'index'])->middleware('permission:view-cases')->name('case.archive');
+    Route::put('/case/{id}/retention', [\App\Http\Controllers\CaseArchiveController::class, 'updateRetention'])->middleware('permission:edit-cases')->name('case.retention');
+    Route::post('/case/conflict-check', [\App\Http\Controllers\ConflictCheckController::class, 'check'])->middleware('permission:create-cases|edit-cases')->name('case.conflict-check');
     Route::get('/case/{id}', [CaseController::class, 'show'])->middleware('permission:view-cases')->name('case.show');
     Route::get('/case/{id}/edit', [CaseController::class, 'edit'])->middleware('permission:edit-cases')->name('case.edit');
     Route::put('/case/{id}', [CaseController::class, 'update'])->middleware('permission:edit-cases')->name('case.update');
@@ -100,6 +103,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/case/{id}/timeline', [CaseController::class, 'addTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.store');
     Route::put('/case/{id}/timeline/{timelineId}', [CaseController::class, 'updateTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.update');
     Route::delete('/case/{id}/timeline/{timelineId}', [CaseController::class, 'deleteTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.destroy');
+    Route::middleware('permission:edit-cases')->controller(\App\Http\Controllers\CaseWorkflowController::class)->group(function () {
+        Route::post('/case/{id}/workflow', 'start')->name('case.workflow.start');
+        Route::delete('/case/{id}/workflow', 'destroy')->name('case.workflow.destroy');
+        Route::post('/case/{id}/workflow/steps', 'storeStep')->name('case.workflow.steps.store');
+        Route::post('/case/{id}/workflow/steps/{step}/complete', 'complete')->name('case.workflow.steps.complete');
+        Route::post('/case/{id}/workflow/steps/{step}/skip', 'skip')->name('case.workflow.steps.skip');
+        Route::post('/case/{id}/workflow/steps/{step}/reopen', 'reopen')->name('case.workflow.steps.reopen');
+        Route::put('/case/{id}/workflow/steps/{step}', 'updateStep')->name('case.workflow.steps.update');
+    });
     Route::delete('/case/{id}', [CaseController::class, 'destroy'])->middleware('permission:delete-cases')->name('case.destroy');
 
     // Clients
@@ -290,6 +302,19 @@ Route::middleware('auth')->group(function () {
     });
 
     // Reference data (categories, statuses, file types, agencies, ...)
+    Route::middleware('permission:manage-firm-settings')->controller(\App\Http\Controllers\WorkflowTemplateController::class)->group(function () {
+        Route::get('/settings/workflow', 'index')->name('settings.workflow.index');
+        Route::post('/settings/workflow', 'store')->name('settings.workflow.store');
+        Route::get('/settings/workflow/{template}', 'show')->name('settings.workflow.show');
+        Route::put('/settings/workflow/{template}', 'update')->name('settings.workflow.update');
+        Route::delete('/settings/workflow/{template}', 'destroy')->name('settings.workflow.destroy');
+        Route::post('/settings/workflow/{template}/duplicate', 'duplicate')->name('settings.workflow.duplicate');
+        Route::post('/settings/workflow/{template}/steps', 'storeStep')->name('settings.workflow.steps.store');
+        Route::put('/settings/workflow/{template}/steps/{step}', 'updateStep')->name('settings.workflow.steps.update');
+        Route::delete('/settings/workflow/{template}/steps/{step}', 'destroyStep')->name('settings.workflow.steps.destroy');
+        Route::post('/settings/workflow/{template}/steps/{step}/move', 'moveStep')->name('settings.workflow.steps.move');
+    });
+
     Route::middleware('permission:manage-firm-settings')->group(function () {
         Route::get('/settings/category', [CategoryController::class, 'index'])->name('settings.category');
         Route::post('/settings/category/type', [CategoryController::class, 'storeType'])->name('settings.category.type.store');

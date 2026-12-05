@@ -480,8 +480,8 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 <script>
-function deleteRole(roleId) {
-    if (confirm('Are you sure you want to delete this role?')) {
+async function deleteRole(roleId) {
+    if (await appConfirm('Are you sure you want to delete this role?')) {
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = `/settings/role/${roleId}`;

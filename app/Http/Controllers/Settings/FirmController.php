@@ -72,6 +72,7 @@ class FirmController extends Controller
         if ($sourceFirmId) {
             app(\App\Services\FirmReferenceData::class)->copy((int) $sourceFirmId, $firm);
         }
+        \App\Support\DefaultWorkflowTemplates::install($firm->id);
 
         // Log activity
         activity()

@@ -34,6 +34,18 @@
                                 <a href="javascript:void(0)" @click="filterEvents('court_hearing'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
                                     <span class="material-icons text-xs mr-2 text-red-600">gavel</span> Court Hearings
                                 </a>
+                                <a href="javascript:void(0)" @click="filterEvents('mention'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
+                                    <span class="material-icons text-xs mr-2 text-red-600">record_voice_over</span> Mentions (Sebutan)
+                                </a>
+                                <a href="javascript:void(0)" @click="filterEvents('case_management'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
+                                    <span class="material-icons text-xs mr-2 text-red-600">folder_shared</span> Case Management (CM)
+                                </a>
+                                <a href="javascript:void(0)" @click="filterEvents('trial'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
+                                    <span class="material-icons text-xs mr-2 text-red-600">balance</span> Trials (Bicara)
+                                </a>
+                                <a href="javascript:void(0)" @click="filterEvents('mediation'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
+                                    <span class="material-icons text-xs mr-2 text-red-600">handshake</span> Mediation
+                                </a>
                                 <a href="javascript:void(0)" @click="filterEvents('consultation'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
                                     <span class="material-icons text-xs mr-2 text-blue-600">people</span> Consultations
                                 </a>
@@ -62,7 +74,7 @@
                 <div class="bg-red-50 border border-red-200 rounded-lg p-3">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-red-600 text-xs font-medium">Court Hearings</p>
+                            <p class="text-red-600 text-xs font-medium">Court Dates</p>
                             <p class="text-red-800 text-lg font-semibold">{{ $stats['court_hearings'] ?? 0 }}</p>
                         </div>
                         <span class="material-icons text-red-600">gavel</span>
@@ -122,7 +134,10 @@
                                 'settlement' => ['bg' => 'bg-emerald-50', 'border' => 'border-emerald-200', 'text' => 'text-emerald-600', 'icon' => 'handshake'],
                                 'other' => ['bg' => 'bg-gray-50', 'border' => 'border-gray-200', 'text' => 'text-gray-600', 'icon' => 'event']
                             ];
+                            foreach (['mention', 'case_management', 'trial'] as $courtKey) { $categoryColors[$courtKey] = $categoryColors['court_hearing']; }
+                            $categoryColors['mediation'] = ['bg' => 'bg-teal-50', 'border' => 'border-teal-200', 'text' => 'text-teal-600', 'icon' => 'handshake'];
                             $colors = $categoryColors[$event->category] ?? $categoryColors['other'];
+                            $colors['icon'] = \App\Support\LegalConfig::category($event->category)['icon'];
                             $urgency = $event->start_date->isToday() ? 'Today' : ($event->start_date->isTomorrow() ? 'Tomorrow' : $event->start_date->diffForHumans());
                         @endphp
 
@@ -169,12 +184,12 @@
 </div>
 
 <!-- Add Event Modal -->
-<div id="addEventModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
-    <div class="relative top-10 mx-auto p-6 border w-full max-w-2xl shadow-lg rounded-md bg-white">
-        <div class="mt-3">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-medium text-gray-900">Add New Event</h3>
-                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-600">
+<div id="addEventModal" class="hidden modal-overlay">
+    <div class="modal-panel max-w-2xl">
+        <div class="">
+            <div class="modal-header ">
+                <h3 class="modal-title">Add New Event</h3>
+                <button id="closeModalBtn" class="modal-close">
                     <span class="material-icons">close</span>
                 </button>
             </div>
@@ -221,15 +236,9 @@
                             <select id="eventCategory" name="category" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">Select Category</option>
-                                <option value="court_hearing">Court Hearing</option>
-                                <option value="consultation">Consultation</option>
-                                <option value="client_meeting">Client Meeting</option>
-                                <option value="document_filing">Document Filing</option>
-                                <option value="deadline">Deadline</option>
-                                <option value="follow_up">Follow Up</option>
-                                <option value="payment">Payment</option>
-                                <option value="settlement">Settlement</option>
-                                <option value="other">Other</option>
+                                @foreach(\App\Support\LegalConfig::categories() as $catKey => $cat)
+                                    <option value="{{ $catKey }}">{{ $cat['name'] }}</option>
+                                @endforeach
                             </select>
                         </div>
 
@@ -259,11 +268,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 pt-6 border-t border-gray-200">
-                    <button type="button" id="cancelBtn" class="px-6 py-2 text-xs font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 transition duration-150">
+                <div class="modal-footer">
+                    <button type="button" id="cancelBtn" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-6 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 transition duration-150 flex items-center">
+                    <button type="submit" class="btn btn-primary">
                         <span class="material-icons text-xs mr-1">add</span>
                         Create Event
                     </button>
@@ -274,12 +283,12 @@
 </div>
 
 <!-- Event Detail Modal -->
-<div id="eventDetailModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
-    <div class="relative top-10 mx-auto p-6 border w-full max-w-lg shadow-lg rounded-md bg-white">
-        <div class="mt-3">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-medium text-gray-900">Event Details</h3>
-                <button id="closeEventDetailBtn" class="text-gray-400 hover:text-gray-600">
+<div id="eventDetailModal" class="hidden modal-overlay">
+    <div class="modal-panel max-w-lg">
+        <div class="">
+            <div class="modal-header ">
+                <h3 class="modal-title">Event Details</h3>
+                <button id="closeEventDetailBtn" class="modal-close">
                     <span class="material-icons">close</span>
                 </button>
             </div>
@@ -288,12 +297,12 @@
                 <!-- Event details will be populated here -->
             </div>
 
-            <div class="flex justify-end space-x-3 pt-6 border-t border-gray-200">
-                <button id="editEventBtn" class="px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-sm hover:bg-blue-700 transition duration-150 flex items-center" style="border-radius: 2px !important;">
+            <div class="modal-footer">
+                <button id="editEventBtn" class="btn btn-primary" style="border-radius: 2px !important;">
                     <span class="material-icons text-xs mr-1">edit</span>
                     Edit Event
                 </button>
-                <button id="deleteEventBtn" class="px-4 py-2 text-xs font-medium text-white bg-red-600 rounded-sm hover:bg-red-700 transition duration-150 flex items-center" style="border-radius: 2px !important;">
+                <button id="deleteEventBtn" class="btn btn-danger" style="border-radius: 2px !important;">
                     <span class="material-icons text-xs mr-1">delete</span>
                     Delete
                 </button>
@@ -303,12 +312,12 @@
 </div>
 
 <!-- Edit Event Modal -->
-<div id="editEventModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
-    <div class="relative top-10 mx-auto p-6 border w-full max-w-2xl shadow-lg rounded-md bg-white">
-        <div class="mt-3">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-medium text-gray-900">Edit Event</h3>
-                <button id="closeEditModalBtn" class="text-gray-400 hover:text-gray-600">
+<div id="editEventModal" class="hidden modal-overlay">
+    <div class="modal-panel max-w-2xl">
+        <div class="">
+            <div class="modal-header ">
+                <h3 class="modal-title">Edit Event</h3>
+                <button id="closeEditModalBtn" class="modal-close">
                     <span class="material-icons">close</span>
                 </button>
             </div>
@@ -355,15 +364,9 @@
                             <select id="editEventCategory" name="category" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">Select Category</option>
-                                <option value="court_hearing">Court Hearing</option>
-                                <option value="consultation">Consultation</option>
-                                <option value="client_meeting">Client Meeting</option>
-                                <option value="document_filing">Document Filing</option>
-                                <option value="deadline">Deadline</option>
-                                <option value="follow_up">Follow Up</option>
-                                <option value="payment">Payment</option>
-                                <option value="settlement">Settlement</option>
-                                <option value="other">Other</option>
+                                @foreach(\App\Support\LegalConfig::categories() as $catKey => $cat)
+                                    <option value="{{ $catKey }}">{{ $cat['name'] }}</option>
+                                @endforeach
                             </select>
                         </div>
 
@@ -393,11 +396,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 pt-6 border-t border-gray-200">
-                    <button type="button" id="cancelEditBtn" class="px-6 py-2 text-xs font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 transition duration-150">
+                <div class="modal-footer">
+                    <button type="button" id="cancelEditBtn" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-6 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 transition duration-150 flex items-center">
+                    <button type="submit" class="btn btn-primary">
                         <span class="material-icons text-xs mr-1">save</span>
                         Update Event
                     </button>
@@ -993,17 +996,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Get category information
     function getCategoryInfo(category) {
-        const categories = {
-            'court_hearing': { name: 'Court Hearing', color: '#dc2626', icon: 'gavel' },
-            'consultation': { name: 'Consultation', color: '#2563eb', icon: 'chat' },
-            'client_meeting': { name: 'Client Meeting', color: '#2563eb', icon: 'people' },
-            'document_filing': { name: 'Document Filing', color: '#d97706', icon: 'description' },
-            'deadline': { name: 'Deadline', color: '#d97706', icon: 'warning' },
-            'follow_up': { name: 'Follow Up', color: '#16a34a', icon: 'phone' },
-            'payment': { name: 'Payment', color: '#7c3aed', icon: 'payment' },
-            'settlement': { name: 'Settlement', color: '#059669', icon: 'handshake' },
-            'other': { name: 'Other', color: '#6b7280', icon: 'event' }
-        };
+        const categories = @json(\App\Support\LegalConfig::categories());
 
         return categories[category] || categories['other'];
     }
@@ -1036,8 +1029,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Delete event button
-    deleteEventBtn.addEventListener('click', function() {
-        if (currentEventId && confirm('Are you sure you want to delete this event?')) {
+    deleteEventBtn.addEventListener('click', async function() {
+        if (currentEventId && await appConfirm('Are you sure you want to delete this event?')) {
             deleteEvent(currentEventId);
         }
     });

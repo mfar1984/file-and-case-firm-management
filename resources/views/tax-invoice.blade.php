@@ -562,8 +562,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script>
-window.__deleteTaxInvoice = function(id, el) {
-    if (confirm('Are you sure you want to delete this tax invoice? This action cannot be undone.')) {
+window.__deleteTaxInvoice = async function(id, el) {
+    if (await appConfirm('Are you sure you want to delete this tax invoice? This action cannot be undone.')) {
         fetch(`/tax-invoice/${id}`, {
             method: 'DELETE',
             headers: {
@@ -607,8 +607,8 @@ window.__deleteTaxInvoice = function(id, el) {
 };
 
 // Status Change Functions
-window.__sendTaxInvoice = function(id) {
-    if (confirm('Are you sure you want to send this tax invoice? This will change the status to "sent".')) {
+window.__sendTaxInvoice = async function(id) {
+    if (await appConfirm('Are you sure you want to send this tax invoice? This will change the status to "sent".')) {
         fetch(`/tax-invoice/${id}/send`, {
             method: 'PATCH',
             headers: {
@@ -633,8 +633,8 @@ window.__sendTaxInvoice = function(id) {
     }
 };
 
-window.__markAsPaid = function(id) {
-    if (confirm('Are you sure you want to mark this tax invoice as paid?')) {
+window.__markAsPaid = async function(id) {
+    if (await appConfirm('Are you sure you want to mark this tax invoice as paid?')) {
         fetch(`/tax-invoice/${id}/mark-as-paid`, {
             method: 'PATCH',
             headers: {
@@ -659,8 +659,8 @@ window.__markAsPaid = function(id) {
     }
 };
 
-window.__markAsPartiallyPaid = function(id) {
-    if (confirm('Are you sure you want to mark this tax invoice as partially paid?')) {
+window.__markAsPartiallyPaid = async function(id) {
+    if (await appConfirm('Are you sure you want to mark this tax invoice as partially paid?')) {
         fetch(`/tax-invoice/${id}/mark-as-partially-paid`, {
             method: 'PATCH',
             headers: {
@@ -685,8 +685,8 @@ window.__markAsPartiallyPaid = function(id) {
     }
 };
 
-window.__markAsOverdue = function(id) {
-    if (confirm('Are you sure you want to mark this tax invoice as overdue?')) {
+window.__markAsOverdue = async function(id) {
+    if (await appConfirm('Are you sure you want to mark this tax invoice as overdue?')) {
         fetch(`/tax-invoice/${id}/mark-as-overdue`, {
             method: 'PATCH',
             headers: {
@@ -711,8 +711,8 @@ window.__markAsOverdue = function(id) {
     }
 };
 
-window.__cancelTaxInvoice = function(id) {
-    if (confirm('Are you sure you want to cancel this tax invoice? This action cannot be undone.')) {
+window.__cancelTaxInvoice = async function(id) {
+    if (await appConfirm('Are you sure you want to cancel this tax invoice? This action cannot be undone.')) {
         fetch(`/tax-invoice/${id}/cancel`, {
             method: 'PATCH',
             headers: {

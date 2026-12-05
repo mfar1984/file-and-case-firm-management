@@ -66,14 +66,13 @@
 
         <!-- Modals -->
         <template x-if="showDisclaimer">
-            <div class="fixed inset-0 z-50" aria-modal="true" role="dialog">
-                <div class="absolute inset-0 bg-black/40" @click="showDisclaimer=false"></div>
-                <div class="relative mx-auto mt-16 w-full max-w-2xl bg-white rounded-md shadow-lg p-6">
-                    <div class="flex justify-between items-start">
-                        <h3 class="text-sm font-semibold text-gray-800">Disclaimer</h3>
-                        <button class="text-gray-500 hover:text-gray-700" @click="showDisclaimer=false"><span class="material-icons text-base">close</span></button>
+            <div class="modal-overlay" aria-modal="true" role="dialog" @click.self="showDisclaimer=false">
+                <div class="modal-panel max-w-2xl">
+                    <div class="modal-header ">
+                        <h3 class="modal-title">Disclaimer</h3>
+                        <button class="modal-close" @click="showDisclaimer=false"><span class="material-icons text-base">close</span></button>
                     </div>
-                    <div class="mt-3 text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
+                    <div class="text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
                         <h4 class="text-xs font-semibold">Legal Disclaimer for Law Firm Management System</h4>
                         <p><strong>Naaelah Saleh &amp; Co.</strong><br>(Advocates &amp; Solicitors)<br>METRO PARK, METRO SENDAYAN, 59-1,<br>Sendayan, Bandar Sri Sendayan,<br>71950 Seremban, Negeri Sembilan<br>Phone: 013-851 1400 | Email: <a href="mailto:enquiry@naaelahsaleh.my" class="text-blue-600 hover:underline">enquiry@naaelahsaleh.my</a><br>Website: <a href="https://www.naaelahsaleh.my" target="_blank" class="text-blue-600 hover:underline">https://www.naaelahsaleh.my</a></p>
                         <p class="text-gray-500">Effective Date: 12 August 2025</p>
@@ -113,14 +112,13 @@
         </template>
 
         <template x-if="showPrivacy">
-            <div class="fixed inset-0 z-50" aria-modal="true" role="dialog">
-                <div class="absolute inset-0 bg-black/40" @click="showPrivacy=false"></div>
-                <div class="relative mx-auto mt-16 w-full max-w-2xl bg-white rounded-md shadow-lg p-6">
-                    <div class="flex justify-between items-start">
-                        <h3 class="text-sm font-semibold text-gray-800">Privacy Policy</h3>
-                        <button class="text-gray-500 hover:text-gray-700" @click="showPrivacy=false"><span class="material-icons text-base">close</span></button>
+            <div class="modal-overlay" aria-modal="true" role="dialog" @click.self="showPrivacy=false">
+                <div class="modal-panel max-w-2xl">
+                    <div class="modal-header ">
+                        <h3 class="modal-title">Privacy Policy</h3>
+                        <button class="modal-close" @click="showPrivacy=false"><span class="material-icons text-base">close</span></button>
                     </div>
-                    <div class="mt-3 text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
+                    <div class="text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
                         <h4 class="text-xs font-semibold">Privacy Policy for Law Firm Management System</h4>
                         <p><strong>Naaelah Saleh &amp; Co.</strong><br>(Advocates &amp; Solicitors)<br>METRO PARK, METRO SENDAYAN, 59-1,<br>Sendayan, Bandar Sri Sendayan,<br>71950 Seremban, Negeri Sembilan<br>Phone: 013-851 1400 | Email: <a href="mailto:enquiry@naaelahsaleh.my" class="text-blue-600 hover:underline">enquiry@naaelahsaleh.my</a><br>Website: <a href="https://www.naaelahsaleh.my" target="_blank" class="text-blue-600 hover:underline">https://www.naaelahsaleh.my</a></p>
                         <p class="text-gray-500">Effective Date: 12 August 2025</p>
@@ -206,14 +204,13 @@
         </template>
 
         <template x-if="showTerms">
-            <div class="fixed inset-0 z-50" aria-modal="true" role="dialog">
-                <div class="absolute inset-0 bg-black/40" @click="showTerms=false"></div>
-                <div class="relative mx-auto mt-16 w-full max-w-2xl bg-white rounded-md shadow-lg p-6">
-                    <div class="flex justify-between items-start">
-                        <h3 class="text-sm font-semibold text-gray-800">Terms of Use</h3>
-                        <button class="text-gray-500 hover:text-gray-700" @click="showTerms=false"><span class="material-icons text-base">close</span></button>
+            <div class="modal-overlay" aria-modal="true" role="dialog" @click.self="showTerms=false">
+                <div class="modal-panel max-w-2xl">
+                    <div class="modal-header ">
+                        <h3 class="modal-title">Terms of Use</h3>
+                        <button class="modal-close" @click="showTerms=false"><span class="material-icons text-base">close</span></button>
                     </div>
-                    <div class="mt-3 text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
+                    <div class="text-xs text-gray-700 leading-relaxed space-y-3 max-h-[70vh] overflow-y-auto">
                         <h4 class="text-xs font-semibold">Terms of Use for Law Firm Management System</h4>
                         <p><strong>Naaelah Saleh &amp; Co.</strong><br>(Advocates &amp; Solicitors)<br>METRO PARK, METRO SENDAYAN, 59-1,<br>Sendayan, Bandar Sri Sendayan,<br>71950 Seremban, Negeri Sembilan<br>Phone: 013-851 1400 | Email: <a href="mailto:enquiry@naaelahsaleh.my" class="text-blue-600 hover:underline">enquiry@naaelahsaleh.my</a><br>Website: <a href="https://www.naaelahsaleh.my" target="_blank" class="text-blue-600 hover:underline">https://www.naaelahsaleh.my</a></p>
                         <p class="text-gray-500">Effective Date: 12 August 2025</p>
@@ -285,27 +282,26 @@
 
         <!-- Email Verification Alert Modal -->
         <template x-if="showEmailVerificationAlert">
-            <div class="fixed inset-0 z-50" aria-modal="true" role="dialog">
-                <div class="absolute inset-0 bg-black/40" @click="showEmailVerificationAlert=false"></div>
-                <div class="relative mx-auto mt-16 w-full max-w-md bg-white rounded-md shadow-lg p-6">
-                    <div class="flex justify-between items-start mb-4">
+            <div class="modal-overlay" aria-modal="true" role="dialog" @click.self="showEmailVerificationAlert=false">
+                <div class="modal-panel ">
+                    <div class="modal-header ">
                         <div class="flex items-center">
                             <span class="material-icons text-yellow-600 mr-2">warning</span>
-                            <h3 class="text-sm font-semibold text-gray-800">Email Verification Required</h3>
+                            <h3 class="modal-title">Email Verification Required</h3>
                         </div>
-                        <button class="text-gray-500 hover:text-gray-700" @click="showEmailVerificationAlert=false">
+                        <button class="modal-close" @click="showEmailVerificationAlert=false">
                             <span class="material-icons text-base">close</span>
                         </button>
                     </div>
-                    <div class="text-xs text-gray-700 leading-relaxed mb-4">
+                    <div class="text-xs text-gray-700 leading-relaxed">
                         <p>{{ session('email_verification_required') ?: $errors->first('username') }}</p>
                         <p class="mt-2 text-gray-600">If you haven't received the verification email, please check your spam folder or contact the administrator.</p>
                     </div>
-                    <div class="flex justify-end space-x-2">
-                        <button class="px-3 py-1.5 bg-gray-300 text-gray-700 rounded text-xs hover:bg-gray-400" @click="showEmailVerificationAlert=false">
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" @click="showEmailVerificationAlert=false">
                             Close
                         </button>
-                        <button class="px-3 py-1.5 bg-blue-600 text-white rounded text-xs hover:bg-blue-700" @click="showEmailVerificationAlert=false">
+                        <button class="btn btn-primary" @click="showEmailVerificationAlert=false">
                             Resend Email
                         </button>
                     </div>

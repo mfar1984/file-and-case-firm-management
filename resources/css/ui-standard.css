@@ -1,0 +1,237 @@
+/*
+ * UI standard: one look for icons, buttons and popups across the app.
+ *   Icons   - Material Symbols Outlined, fixed size scale.
+ *   Buttons - 32px tall (28px for small row buttons), 12px text.
+ *   Popups  - .modal-overlay > .modal-panel > .modal-header / body / .modal-footer,
+ *             plus the toast + confirm dialog from resources/js/ui.js.
+ * Add .no-override to an element to opt out of the button rules.
+ */
+
+/* ---------- Icons ---------- */
+.material-icons,
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    vertical-align: middle;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'liga';
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+/* Size scale: utilities on icons map to these sizes only. */
+.material-icons.text-\[10px\], .material-icons.text-\[11px\], .material-icons.text-\[12px\] { font-size: 14px; }
+.material-icons.text-xs, .material-icons.text-sm, .material-icons.text-\[14px\], .material-icons.text-\[16px\] { font-size: 16px; }
+.material-icons.text-base, .material-icons.text-\[18px\] { font-size: 18px; }
+.material-icons.text-lg, .material-icons.text-xl, .material-icons.text-\[20px\] { font-size: 20px; }
+.material-icons.text-2xl { font-size: 24px; }
+.material-icons.text-3xl, .material-icons.text-4xl, .material-icons.text-5xl, .material-icons.text-6xl { font-size: 32px; font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 40; }
+
+/* Icons inside buttons are always 16px. */
+:is(button, a)[class*="px-"] > .material-icons { font-size: 16px; }
+
+/* ---------- Buttons ---------- */
+/* Solid or outlined action buttons: anything clickable with its own background colour. */
+:is(button, a, input[type="submit"], input[type="button"]):is([class^="bg-"], [class*=" bg-"], [class*="btn-"], [class~="border"]):is([class*="py-1"], [class*="py-2"], [class*="py-3"]):not(.no-override):not(.sidebar-submenu-item) {
+    min-height: 2rem;
+    padding-top: 0.3125rem;
+    padding-bottom: 0.3125rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    vertical-align: middle;
+}
+:is(button, a, input[type="submit"], input[type="button"]):is([class^="bg-"], [class*=" bg-"], [class*="btn-"], [class~="border"]):is([class*="py-1"], [class*="py-2"], [class*="py-3"]):not(.no-override):not(.sidebar-submenu-item):is([class~="px-3"], [class~="px-4"], [class~="px-5"], [class~="px-6"]) {
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+}
+/* Small row buttons (px-2) */
+:is(button, a):is([class^="bg-"], [class*=" bg-"]):is([class~="px-2"], [class~="px-2.5"]):is([class*="py-0"], [class*="py-1"]):not(.no-override) {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 1.25rem;
+}
+
+/* ---------- Inputs ---------- */
+/* Single-line inputs and dropdowns share the 32px button height. */
+:is(input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"],
+    input[type="datetime-local"], input[type="month"], input[type="password"], input[type="tel"],
+    input[type="search"], input[type="url"], input:not([type]), select:not([multiple]):not([size])):not(.no-override):not([class^="h-"]):not([class*=" h-"]) {
+    height: 2rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+}
+
+/* ---------- Popups ---------- */
+@layer components {
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 4rem 1rem 2rem;
+        overflow-y: auto;
+        background-color: rgb(15 23 42 / 0.55);
+    }
+
+    .modal-panel {
+        position: relative;
+        width: 100%;
+        max-width: 28rem;
+        padding: 1.25rem;
+        background: #fff;
+        border: 1px solid rgb(226 232 240);
+        border-radius: 2px;
+        box-shadow: 0 20px 40px -12px rgb(15 23 42 / 0.35);
+        text-align: left;
+    }
+
+    .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin: -1.25rem -1.25rem 1.25rem;
+        padding: 0.75rem 1.25rem;
+        border-bottom: 1px solid rgb(229 231 235);
+    }
+
+    .modal-title {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 600;
+        color: rgb(31 41 55);
+    }
+
+    .modal-title .material-icons,
+    .modal-header > .material-icons { font-size: 20px !important; color: rgb(37 99 235) !important; }
+
+    .modal-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        color: rgb(156 163 175);
+        border-radius: 2px;
+    }
+    .modal-close:hover { color: rgb(55 65 81); background: rgb(243 244 246); }
+    .modal-close .material-icons { font-size: 20px; }
+
+    .modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin: 1.25rem -1.25rem -1.25rem;
+        padding: 0.75rem 1.25rem;
+        border-top: 1px solid rgb(229 231 235);
+        background: rgb(249 250 251);
+    }
+    .modal-footer > * + * { margin-left: 0 !important; }
+
+    /* Form fields inside popups */
+    .modal-panel label:not(.inline-flex):not(.flex) {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: rgb(55 65 81);
+    }
+    .modal-panel :is(input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="password"], input[type="tel"], input[type="file"], select, textarea) {
+        font-size: 0.75rem;
+    }
+    .modal-panel :is(input[type="text"], input[type="email"], input[type="number"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="password"], input[type="tel"], select) {
+        min-height: 2rem;
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
+    }
+
+    /* Standard buttons */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        min-height: 2rem;
+        padding: 0.3125rem 0.875rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+        border: 1px solid transparent;
+        border-radius: 2px;
+        white-space: nowrap;
+        transition: background-color .15s, border-color .15s, color .15s;
+    }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-primary { background: rgb(37 99 235); color: #fff; }
+    .btn-primary:hover { background: rgb(29 78 216); }
+    .btn-secondary { background: #fff; color: rgb(55 65 81); border-color: rgb(209 213 219); }
+    .btn-secondary:hover { background: rgb(249 250 251); }
+    .btn-danger { background: rgb(220 38 38); color: #fff; }
+    .btn-danger:hover { background: rgb(185 28 28); }
+}
+
+/* ---------- Toasts (ui.js) ---------- */
+.ui-toasts {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(22rem, calc(100vw - 2rem));
+    pointer-events: none;
+}
+.ui-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    background: #fff;
+    border: 1px solid rgb(229 231 235);
+    border-left-width: 4px;
+    border-radius: 2px;
+    box-shadow: 0 10px 25px -10px rgb(15 23 42 / 0.35);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    color: rgb(31 41 55);
+    pointer-events: auto;
+    animation: ui-toast-in .18s ease-out;
+    white-space: pre-line;
+    word-break: break-word;
+}
+.ui-toast .material-icons { font-size: 18px; }
+.ui-toast-body { flex: 1; padding-top: 1px; }
+.ui-toast button { color: rgb(156 163 175); line-height: 1; }
+.ui-toast button:hover { color: rgb(55 65 81); }
+.ui-toast-success { border-left-color: rgb(22 163 74); } .ui-toast-success > .material-icons { color: rgb(22 163 74); }
+.ui-toast-error   { border-left-color: rgb(220 38 38); } .ui-toast-error > .material-icons { color: rgb(220 38 38); }
+.ui-toast-warning { border-left-color: rgb(217 119 6); } .ui-toast-warning > .material-icons { color: rgb(217 119 6); }
+.ui-toast-info    { border-left-color: rgb(37 99 235); } .ui-toast-info > .material-icons { color: rgb(37 99 235); }
+.ui-toast.is-leaving { opacity: 0; transform: translateX(8px); transition: opacity .2s, transform .2s; }
+@keyframes ui-toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* Confirm dialog (ui.js) sits above other popups. */
+.ui-confirm.modal-overlay { z-index: 80; align-items: center; padding-top: 1rem; }
+.ui-confirm .modal-panel { max-width: 26rem; }
+.ui-confirm-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 2.25rem; flex-shrink: 0; border-radius: 9999px;
+    background: rgb(219 234 254); color: rgb(37 99 235);
+}
+.ui-confirm-icon.is-danger { background: rgb(254 226 226); color: rgb(220 38 38); }

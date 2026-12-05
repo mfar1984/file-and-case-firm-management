@@ -227,7 +227,17 @@ class CaseController extends Controller
         }
 
 
-        return view('case-view', compact('case', 'systemSettings', 'caseTypes', 'eventStatuses', 'allCases', 'courtLocations', 'customFieldValues', 'sectionType'));
+        // Workflow checklist and the templates that can start one
+        $case->load(['workflow.steps.completedBy']);
+        $workflowTemplates = \App\Models\WorkflowTemplate::withoutGlobalScope(\App\Scopes\FirmScope::class)
+            ->where('firm_id', $case->firm_id)
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+        $sectionCode = $sectionType?->code;
+
+        return view('case-view', compact('case', 'systemSettings', 'caseTypes', 'eventStatuses', 'allCases', 'courtLocations', 'customFieldValues', 'sectionType', 'workflowTemplates', 'sectionCode'));
     }
 
     public function edit($id)
@@ -387,6 +397,9 @@ class CaseController extends Controller
             // Conveyancing specific fields
             'name_of_property' => 'nullable|string|max:500',
             'others_document' => 'nullable|string|max:500',
+            'client_role' => 'nullable|string|max:100',
+            'plaintiffs.*.role' => 'nullable|string|max:100',
+            'defendants.*.role' => 'nullable|string|max:100',
         ];
 
         // Dynamic validation based on section type
@@ -479,6 +492,7 @@ class CaseController extends Controller
                 'court_ref' => $request->court_ref,
                 'jurisdiction' => $request->jurisdiction,
                 'section' => $request->section,
+                'client_role' => $request->client_role,
                 'initiating_document' => $request->initiating_document,
                 // Conveyancing specific fields
                 'name_of_property' => $request->name_of_property,
@@ -503,6 +517,7 @@ class CaseController extends Controller
                             CaseParty::create([
                                 'case_id' => $case->id,
                                 'party_type' => 'plaintiff',
+                                'role' => $plaintiff['role'] ?? null,
                                 'name' => $existingClient->name,
                                 'ic_passport' => $existingClient->ic_passport,
                                 'phone' => $existingClient->phone,
@@ -529,6 +544,7 @@ class CaseController extends Controller
                             CaseParty::create([
                                 'case_id' => $case->id,
                                 'party_type' => 'plaintiff',
+                                'role' => $plaintiff['role'] ?? null,
                                 'name' => $newClient->name,
                                 'ic_passport' => $newClient->ic_passport,
                                 'phone' => $newClient->phone,
@@ -556,6 +572,7 @@ class CaseController extends Controller
                             CaseParty::create([
                                 'case_id' => $case->id,
                                 'party_type' => 'defendant',
+                                'role' => $defendant['role'] ?? null,
                                 'name' => $existingClient->name,
                                 'ic_passport' => $existingClient->ic_passport,
                                 'phone' => $existingClient->phone,
@@ -582,6 +599,7 @@ class CaseController extends Controller
                             CaseParty::create([
                                 'case_id' => $case->id,
                                 'party_type' => 'defendant',
+                                'role' => $defendant['role'] ?? null,
                                 'name' => $newClient->name,
                                 'ic_passport' => $newClient->ic_passport,
                                 'phone' => $newClient->phone,
@@ -1236,6 +1254,9 @@ class CaseController extends Controller
             // Conveyancing specific fields
             'name_of_property' => 'nullable|string|max:500',
             'others_document' => 'nullable|string|max:500',
+            'client_role' => 'nullable|string|max:100',
+            'plaintiffs.*.role' => 'nullable|string|max:100',
+            'defendants.*.role' => 'nullable|string|max:100',
         ];
 
         // Dynamic validation based on section type (same as store method)
@@ -1286,6 +1307,7 @@ class CaseController extends Controller
                 'court_ref' => $request->court_ref,
                 'jurisdiction' => $request->jurisdiction,
                 'section' => $request->section,
+                'client_role' => $request->client_role,
                 'initiating_document' => $request->initiating_document,
                 // Conveyancing specific fields
                 'name_of_property' => $request->name_of_property,
@@ -1303,6 +1325,7 @@ class CaseController extends Controller
                         \App\Models\CaseParty::create([
                             'case_id' => $case->id,
                             'party_type' => 'plaintiff',
+                                'role' => $plaintiff['role'] ?? null,
                             'name' => $plaintiff['name'],
                             'ic_passport' => $plaintiff['ic'],
                             'phone' => $plaintiff['phone'] ?? '',
@@ -1322,6 +1345,7 @@ class CaseController extends Controller
                         \App\Models\CaseParty::create([
                             'case_id' => $case->id,
                             'party_type' => 'defendant',
+                                'role' => $defendant['role'] ?? null,
                             'name' => $defendant['name'],
                             'ic_passport' => $defendant['ic'],
                             'phone' => $defendant['phone'] ?? '',

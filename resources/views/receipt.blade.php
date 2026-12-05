@@ -531,8 +531,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script>
-window.__deleteReceipt = function(id, element) {
-    if (confirm('Are you sure you want to delete this receipt? This action cannot be undone.')) {
+window.__deleteReceipt = async function(id, element) {
+    if (await appConfirm('Are you sure you want to delete this receipt? This action cannot be undone.')) {
         fetch(`/receipt/${id}`, {
             method: 'DELETE',
             headers: {

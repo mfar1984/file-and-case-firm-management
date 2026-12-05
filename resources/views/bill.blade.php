@@ -103,7 +103,7 @@
                                     <a href="{{ route('bill.edit', $bill->id) }}" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </a>
-                                    <form action="{{ route('bill.destroy', $bill->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this bill?')">
+                                    <form action="{{ route('bill.destroy', $bill->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this bill?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -301,7 +301,7 @@
                         <span class="material-icons text-sm mr-1">edit</span>
                         Edit
                     </a>
-                    <form action="{{ route('bill.destroy', $bill->id) }}" method="POST" class="flex-1" onsubmit="return confirm('Are you sure you want to delete this bill?')">
+                    <form action="{{ route('bill.destroy', $bill->id) }}" method="POST" class="flex-1" data-confirm="Are you sure you want to delete this bill?">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="w-full bg-red-100 text-red-700 py-2 px-3 rounded-md text-xs font-medium flex items-center justify-center">
@@ -590,13 +590,13 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Handle bill status change buttons
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', async function(e) {
         if (e.target.classList.contains('change-bill-status-btn')) {
             const billId = e.target.dataset.billId;
             const status = e.target.dataset.status;
             const statusName = status.charAt(0).toUpperCase() + status.slice(1);
 
-            if (confirm('Are you sure you want to change the status to "' + statusName + '"?')) {
+            if (await appConfirm('Are you sure you want to change the status to "' + statusName + '"?')) {
                 changeBillStatus(billId, status);
             }
         }

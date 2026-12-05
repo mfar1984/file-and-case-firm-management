@@ -26,8 +26,10 @@ class CheckPermission
             setPermissionsTeamId($user->firm_id);
         }
 
-        // Check permission with firm context
-        if (!$user->hasPermissionTo($permission)) {
+        // Check permission with firm context; "a|b" passes with either one
+        $allowed = collect(explode('|', $permission))
+            ->contains(fn ($name) => $user->hasPermissionTo(trim($name)));
+        if (!$allowed) {
             abort(403, 'Unauthorized action.');
         }
 

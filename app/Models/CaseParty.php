@@ -15,6 +15,7 @@ class CaseParty extends Model
     protected $fillable = [
         'case_id',
         'party_type',
+        'role',
         'name',
         'ic_passport',
         'phone',

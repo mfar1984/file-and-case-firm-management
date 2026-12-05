@@ -29,6 +29,7 @@
                         'email' => $p->email,
                         'gender' => $p->gender,
                         'nationality' => $p->nationality,
+                        'role' => $p->role,
                         'client_id' => null,
                     ];
                 })->values() : []),
@@ -40,6 +41,7 @@
                         'email' => $p->email,
                         'gender' => $p->gender,
                         'nationality' => $p->nationality,
+                        'role' => $p->role,
                         'client_id' => null,
                     ];
                 })->values() : []),
@@ -66,6 +68,52 @@
                         'status' => $f->status,
                     ];
                 })->values() : []),
+                // Section-dependent party sides and roles (config/legal.php)
+                roleConfig: @js(config('legal.party_roles')),
+                sectionCode: @js(isset($case) ? $case->sectionCode() : optional($sectionTypes->firstWhere('id', old('section')))->code),
+                clientRole: @js(old('client_role', $case->client_role ?? '')),
+                get sides() {
+                    return this.roleConfig[(this.sectionCode || '').toUpperCase()] || this.roleConfig['default'];
+                },
+                get allRoles() {
+                    return [...new Set([...this.sides.applicant.roles, ...this.sides.respondent.roles])];
+                },
+                // Conflict check
+                conflicts: null,
+                conflictLoading: false,
+                conflictTimer: null,
+                init() {
+                    this.$watch('plaintiffs', () => this.queueConflictCheck(), { deep: true });
+                    this.$watch('defendants', () => this.queueConflictCheck(), { deep: true });
+                    if (this.plaintiffs.length || this.defendants.length) this.queueConflictCheck();
+                },
+                queueConflictCheck() {
+                    clearTimeout(this.conflictTimer);
+                    this.conflictTimer = setTimeout(() => this.runConflictCheck(), 400);
+                },
+                async runConflictCheck() {
+                    const parties = [
+                        ...this.plaintiffs.map(p => ({ name: p.name, ic: p.ic, side: 'applicant' })),
+                        ...this.defendants.map(p => ({ name: p.name, ic: p.ic, side: 'respondent' })),
+                    ].filter(p => p.name || p.ic);
+                    if (!parties.length) { this.conflicts = null; return; }
+                    this.conflictLoading = true;
+                    try {
+                        const res = await fetch(@js(route('case.conflict-check')), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                            body: JSON.stringify({ parties, exclude_case_id: @js($case->id ?? null) }),
+                        });
+                        this.conflicts = res.ok ? (await res.json()).matches : null;
+                    } catch (e) {
+                        this.conflicts = null;
+                    } finally {
+                        this.conflictLoading = false;
+                    }
+                },
+                defaultRole(side) {
+                    return this.sides[side].roles[0] || '';
+                },
                 showPlaintiffDropdown: false,
                 showDefendantDropdown: false,
                 showPartnerDropdown: false,
@@ -216,6 +264,7 @@
                                 email: client.email,
                                 gender: client.gender,
                                 nationality: client.nationality,
+                                role: this.defaultRole('applicant'),
                                 client_id: client.id
                             });
                         }
@@ -234,6 +283,7 @@
                                 email: client.email,
                                 gender: client.gender,
                                 nationality: client.nationality,
+                                role: this.defaultRole('respondent'),
                                 client_id: client.id
                             });
                         }
@@ -514,7 +564,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Section</label>
-                            <select id="section-select" name="section" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <select id="section-select" name="section" @change="sectionCode = $event.target.selectedOptions[0]?.dataset.code || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 @php
                                     $sec = old('section', $case->section ?? '');
                                 @endphp
@@ -554,20 +604,61 @@
                         <span class="material-icons text-green-600 text-base mr-2">people</span>
                         Client Information
                     </h3>
-                    <div class="flex items-center justify-between mb-4">
-                        <p class="text-xs text-gray-600 ml-6">Add applicants and respondents to this case</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <p class="text-xs text-gray-600 ml-6">Add the parties on both sides. Labels and roles follow the selected section.</p>
                         <div class="flex gap-2">
-                            <button type="button" @click="showPlaintiffDropdown = !showPlaintiffDropdown" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                            <button type="button" @click="showPlaintiffDropdown = !showPlaintiffDropdown" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center whitespace-nowrap">
                                 <span class="material-icons text-xs mr-1">add</span>
-                                Add Applicant (<span x-text="applicantList.length"></span> available)
+                                Add <span x-text="sides.applicant.label" class="mx-1"></span> (<span x-text="applicantList.length"></span>)
                             </button>
-                            <button type="button" @click="showDefendantDropdown = !showDefendantDropdown" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                            <button type="button" @click="showDefendantDropdown = !showDefendantDropdown" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center whitespace-nowrap">
                                 <span class="material-icons text-xs mr-1">add</span>
-                                Add Respondent (<span x-text="respondentList.length"></span> available)
+                                Add <span x-text="sides.respondent.label" class="mx-1"></span> (<span x-text="respondentList.length"></span>)
                             </button>
                         </div>
                     </div>
                     
+                    <!-- Our client's role -->
+                    <div class="mb-4 ml-6 flex flex-wrap items-center gap-2">
+                        <label class="text-xs font-medium text-gray-700">Our client's role</label>
+                        <select name="client_role" x-model="clientRole" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[12rem]">
+                            <option value="">Not set</option>
+                            <template x-for="r in allRoles" :key="r"><option :value="r" x-text="r" :selected="r === clientRole"></option></template>
+                            <template x-if="clientRole && !allRoles.includes(clientRole)"><option :value="clientRole" x-text="clientRole" selected></option></template>
+                        </select>
+                    </div>
+
+                    <!-- Conflict check (runs automatically when parties change) -->
+                    <div class="mb-4" x-show="conflictLoading || conflicts !== null" x-cloak>
+                        <div x-show="conflictLoading" class="p-3 bg-white border border-gray-200 rounded-sm text-xs text-gray-600 flex items-center">
+                            <span class="material-icons text-gray-400 mr-2 animate-spin">progress_activity</span>Checking for conflicts...
+                        </div>
+                        <template x-if="!conflictLoading && conflicts && conflicts.length === 0">
+                            <div class="p-3 bg-green-50 border border-green-200 rounded-sm text-xs text-green-800 flex items-center">
+                                <span class="material-icons text-green-600 mr-2">verified_user</span>Conflict check: no matches with other cases or clients.
+                            </div>
+                        </template>
+                        <template x-if="!conflictLoading && conflicts && conflicts.length > 0">
+                            <div class="p-3 border rounded-sm text-xs" :class="conflicts.some(c => c.level === 'conflict') ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'">
+                                <div class="flex items-center font-semibold mb-2" :class="conflicts.some(c => c.level === 'conflict') ? 'text-red-800' : 'text-amber-800'">
+                                    <span class="material-icons mr-2">gpp_maybe</span>
+                                    <span x-text="conflicts.some(c => c.level === 'conflict') ? 'Possible conflict of interest - review before accepting this matter' : 'Related records found - please review'"></span>
+                                </div>
+                                <ul class="space-y-1">
+                                    <template x-for="(m, i) in conflicts" :key="i">
+                                        <li class="flex items-start">
+                                            <span class="material-icons mr-1.5 mt-0.5" :class="m.level === 'conflict' ? 'text-red-600' : 'text-amber-600'" x-text="m.level === 'conflict' ? 'error' : 'info'"></span>
+                                            <span class="text-gray-800">
+                                                <strong x-text="m.party"></strong> <span x-text="m.message"></span>
+                                                <template x-if="m.url"><a :href="m.url" target="_blank" class="text-blue-600 hover:underline ml-1" x-text="m.case_number"></a></template>
+                                            </span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </template>
+                    </div>
+
                     <!-- Plaintiff Selection Dropdown -->
                     <div x-show="showPlaintiffDropdown" x-transition class="mb-4">
                         <div class="bg-white p-4 rounded border border-gray-200">
@@ -620,13 +711,20 @@
                     <div x-show="plaintiffs.length > 0" x-transition class="mt-6">
                         <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center">
                             <span class="material-icons text-green-600 text-base mr-2">person</span>
-                            Applicant Information
+                            <span x-text="sides.applicant.label"></span>
                         </h4>
                         <div class="space-y-3">
                             <template x-for="(plaintiff, index) in plaintiffs" :key="index">
                                 <div class="bg-white p-3 rounded border border-gray-200">
                                     <div class="flex items-center justify-between mb-2">
-                                        <span class="text-xs font-medium text-gray-600">Applicant <span x-text="index + 1"></span></span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-medium text-gray-600">Party <span x-text="index + 1"></span></span>
+                                            <select x-model="plaintiff.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
+                                                <option value="">Role...</option>
+                                                <template x-for="r in sides.applicant.roles" :key="r"><option :value="r" x-text="r" :selected="r === plaintiff.role"></option></template>
+                                                <template x-if="plaintiff.role && !sides.applicant.roles.includes(plaintiff.role)"><option :value="plaintiff.role" x-text="plaintiff.role" selected></option></template>
+                                            </select>
+                                        </div>
                                         <button type="button" @click="removePlaintiff(index)" class="text-red-600 hover:text-red-800 text-xs">
                                             <span class="material-icons text-xs">remove_circle</span>
                                         </button>
@@ -668,13 +766,20 @@
                     <div x-show="defendants.length > 0" x-transition class="mt-6">
                         <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center">
                             <span class="material-icons text-red-600 text-base mr-2">person</span>
-                            Respondent Information
+                            <span x-text="sides.respondent.label"></span>
                         </h4>
                         <div class="space-y-3">
                             <template x-for="(defendant, index) in defendants" :key="index">
                                 <div class="bg-white p-3 rounded border border-gray-200">
                                     <div class="flex items-center justify-between mb-2">
-                                        <span class="text-xs font-medium text-gray-600">Respondent <span x-text="index + 1"></span></span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-medium text-gray-600">Party <span x-text="index + 1"></span></span>
+                                            <select x-model="defendant.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
+                                                <option value="">Role...</option>
+                                                <template x-for="r in sides.respondent.roles" :key="r"><option :value="r" x-text="r" :selected="r === defendant.role"></option></template>
+                                                <template x-if="defendant.role && !sides.respondent.roles.includes(defendant.role)"><option :value="defendant.role" x-text="defendant.role" selected></option></template>
+                                            </select>
+                                        </div>
                                         <button type="button" @click="removeDefendant(index)" class="text-red-600 hover:text-red-800 text-xs">
                                             <span class="material-icons text-xs">remove_circle</span>
                                         </button>
@@ -932,7 +1037,7 @@
                                                         <a :href="'/file-management/'+document.id+'/download'" class="flex items-center justify-center w-6 h-6 text-blue-600 hover:text-blue-800" title="Download" style="align-items: center !important; display: flex !important;">
                                                             <span class="material-icons text-[18px]" style="vertical-align: middle !important; line-height: 1 !important; display: block !important; margin: auto !important;">download</span>
                                                         </a>
-                                                        <button type="button" @click="if(confirm('Delete this file?')) { fetch('/file-management/'+document.id, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json' } }).then(() => location.reload()) }" class="flex items-center justify-center w-6 h-6 text-red-600 hover:text-red-800" title="Delete" style="align-items: center !important; display: flex !important;">
+                                                        <button type="button" @click="if(await appConfirm('Delete this file?')) { fetch('/file-management/'+document.id, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json' } }).then(() => location.reload()) }" class="flex items-center justify-center w-6 h-6 text-red-600 hover:text-red-800" title="Delete" style="align-items: center !important; display: flex !important;">
                                                             <span class="material-icons text-[18px]" style="vertical-align: middle !important; line-height: 1 !important; display: block !important; margin: auto !important;">delete</span>
                                                         </button>
                                                     </div>
@@ -1525,7 +1630,7 @@
             // Generate plaintiffs inputs
             if (alpineData.plaintiffs && alpineData.plaintiffs.length > 0) {
                 alpineData.plaintiffs.forEach((plaintiff, index) => {
-                    const fields = ['name', 'ic', 'phone', 'email', 'gender', 'nationality', 'client_id'];
+                    const fields = ['name', 'ic', 'phone', 'email', 'gender', 'nationality', 'role', 'client_id'];
                     fields.forEach(field => {
                         const input = document.createElement('input');
                         input.type = 'hidden';
@@ -1539,7 +1644,7 @@
             // Generate defendants inputs
             if (alpineData.defendants && alpineData.defendants.length > 0) {
                 alpineData.defendants.forEach((defendant, index) => {
-                    const fields = ['name', 'ic', 'phone', 'email', 'gender', 'nationality', 'client_id'];
+                    const fields = ['name', 'ic', 'phone', 'email', 'gender', 'nationality', 'role', 'client_id'];
                     fields.forEach(field => {
                         const input = document.createElement('input');
                         input.type = 'hidden';

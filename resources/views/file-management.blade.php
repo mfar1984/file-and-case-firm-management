@@ -155,7 +155,7 @@
                                             <a href="#" class="p-0.5 text-blue-600 hover:text-blue-700" title="View">
                                                 <span class="material-icons text-base">visibility</span>
                                             </a>
-                                            <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this file?')">
+                                            <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -271,7 +271,7 @@
                                 <a href="#" class="p-2 bg-blue-50 rounded hover:bg-blue-100 border border-blue-100">
                                     <span class="material-icons text-blue-600 text-sm">visibility</span>
                                 </a>
-                                <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this file?')">
+                                <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -539,21 +539,21 @@ document.addEventListener('DOMContentLoaded', function() {
      @close-modal.window="open = false"
      x-show="open" 
      x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto" 
+     class="modal-overlay" 
      style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+    <div class="contents">
+        <div class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
         
-        <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
+        <div class="modal-panel max-w-4xl">
+            <div class="">
+                <div class="">
+                    <div class="hidden">
                         <span class="material-icons text-blue-600 text-xs">folder</span>
                     </div>
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                        <h3 class="text-sm leading-6 font-medium text-gray-900 mb-4">Upload New Files</h3>
+                    <div class="">
+                        <div class="modal-header"><h3 class="modal-title">Upload New Files</h3><button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                         
                         <!-- File Upload Form -->
                         <form action="{{ route('file-management.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -637,11 +637,11 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <textarea name="description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter file description...">{{ old('description') }}</textarea>
                             </div>
                             
-                            <div class="flex justify-end space-x-3">
-                                <button @click="open = false" type="button" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-md text-xs font-medium">
+                            <div class="modal-footer">
+                                <button @click="open = false" type="button" class="btn btn-secondary">
                                     Cancel
                                 </button>
-                                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-xs font-medium">
+                                <button type="submit" class="btn btn-primary">
                                     Upload Files
                                 </button>
                             </div>
@@ -654,10 +654,10 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- File Status Modal -->
-<div class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden" id="statusModal">
-    <div class="flex items-center justify-center min-h-screen">
-        <div class="bg-white rounded-lg p-6 w-96">
-            <h3 class="text-lg font-bold mb-4">Change File Status</h3>
+<div class="hidden modal-overlay" id="statusModal">
+    <div class="contents">
+        <div class="modal-panel ">
+            <div class="modal-header"><h3 class="modal-title">Change File Status</h3><button type="button" class="modal-close" onclick="closeStatusModal()" aria-label="Close"><span class="material-icons">close</span></button></div>
             <form id="statusForm" method="POST">
                 @csrf
                 @method('PATCH')
@@ -690,9 +690,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     </div>
                 </div>
-                <div class="flex justify-end space-x-2 mt-6">
-                    <button type="button" onclick="closeStatusModal()" class="px-4 py-2 text-gray-600 border border-gray-300 rounded">Cancel</button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded">Update Status</button>
+                <div class="modal-footer">
+                    <button type="button" onclick="closeStatusModal()" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Status</button>
                 </div>
             </form>
         </div>

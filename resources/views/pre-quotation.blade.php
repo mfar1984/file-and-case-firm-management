@@ -104,7 +104,7 @@
                                     <a href="{{ route('pre-quotation.edit', $pq->id) }}" class="text-green-600 hover:text-green-800" title="Edit">
                                         <span class="material-icons text-sm">edit</span>
                                     </a>
-                                    <form action="{{ route('pre-quotation.destroy', $pq->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this pre-quotation?')">
+                                    <form action="{{ route('pre-quotation.destroy', $pq->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this pre-quotation?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="text-red-600 hover:text-red-800" title="Delete">
@@ -304,7 +304,7 @@
                     <a href="{{ route('pre-quotation.edit', $pq->id) }}" class="flex-1 bg-green-600 text-white text-center py-2 rounded text-xs">
                         Edit
                     </a>
-                    <form action="{{ route('pre-quotation.destroy', $pq->id) }}" method="POST" class="flex-1" onsubmit="return confirm('Are you sure?')">
+                    <form action="{{ route('pre-quotation.destroy', $pq->id) }}" method="POST" class="flex-1" data-confirm="Are you sure?">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="w-full bg-red-600 text-white py-2 rounded text-xs">
@@ -616,13 +616,13 @@ function goToPage(page) {
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Handle pre-quotation status change buttons
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', async function(e) {
         if (e.target.classList.contains('change-prequotation-status-btn')) {
             const preQuotationId = e.target.dataset.prequotationId;
             const status = e.target.dataset.status;
             const statusName = status.charAt(0).toUpperCase() + status.slice(1);
 
-            if (confirm('Are you sure you want to change the status to "' + statusName + '"?')) {
+            if (await appConfirm('Are you sure you want to change the status to "' + statusName + '"?')) {
                 changePreQuotationStatus(preQuotationId, status);
             }
         }

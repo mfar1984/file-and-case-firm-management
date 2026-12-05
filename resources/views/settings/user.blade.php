@@ -277,8 +277,8 @@
 </div>
 
 <script>
-function deleteUser(userId) {
-    if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+async function deleteUser(userId) {
+    if (await appConfirm('Are you sure you want to delete this user? This action cannot be undone.')) {
         // Create a form and submit it
         const form = document.createElement('form');
         form.method = 'POST';

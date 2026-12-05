@@ -102,7 +102,7 @@
                                     <a href="{{ route('partner.edit', $partner->id) }}" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </a>
-                                    <form action="{{ route('partner.destroy', $partner->id) }}" method="POST" onsubmit="return confirm('Delete this partner?')">
+                                    <form action="{{ route('partner.destroy', $partner->id) }}" method="POST" data-confirm="Delete this partner?">
                                         @csrf
                                         @method('DELETE')
                                         <button class="p-0.5 text-red-600 hover:text-red-700" title="Delete">

@@ -597,8 +597,8 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script>
-window.__deleteQuotation = function(id, el) {
-    if (confirm('Are you sure you want to delete this quotation? This action cannot be undone.')) {
+window.__deleteQuotation = async function(id, el) {
+    if (await appConfirm('Are you sure you want to delete this quotation? This action cannot be undone.')) {
         fetch(`/quotation/${id}`, {
             method: 'DELETE',
             headers: {
@@ -623,8 +623,8 @@ window.__deleteQuotation = function(id, el) {
     }
 };
 
-window.__acceptQuotation = function(id, el) {
-    if (confirm('Are you sure you want to accept this quotation?')) {
+window.__acceptQuotation = async function(id, el) {
+    if (await appConfirm('Are you sure you want to accept this quotation?')) {
         fetch(`/quotation/${id}/accept`, {
             method: 'PATCH',
             headers: {
@@ -649,8 +649,8 @@ window.__acceptQuotation = function(id, el) {
     }
 };
 
-window.__rejectQuotation = function(id, el) {
-    if (confirm('Are you sure you want to reject this quotation?')) {
+window.__rejectQuotation = async function(id, el) {
+    if (await appConfirm('Are you sure you want to reject this quotation?')) {
         fetch(`/quotation/${id}/reject`, {
             method: 'PATCH',
             headers: {
@@ -675,8 +675,8 @@ window.__rejectQuotation = function(id, el) {
     }
 };
 
-window.__cancelQuotation = function(id, el) {
-    if (confirm('Are you sure you want to cancel this quotation?')) {
+window.__cancelQuotation = async function(id, el) {
+    if (await appConfirm('Are you sure you want to cancel this quotation?')) {
         fetch(`/quotation/${id}/cancel`, {
             method: 'PATCH',
             headers: {
@@ -701,8 +701,8 @@ window.__cancelQuotation = function(id, el) {
     }
 };
 
-window.__reactivateQuotation = function(id, el) {
-    if (confirm('Are you sure you want to reactivate this quotation?')) {
+window.__reactivateQuotation = async function(id, el) {
+    if (await appConfirm('Are you sure you want to reactivate this quotation?')) {
         fetch(`/quotation/${id}/reactivate`, {
             method: 'PATCH',
             headers: {

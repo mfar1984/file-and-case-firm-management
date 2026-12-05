@@ -321,8 +321,8 @@
         this.showEditStatusModal = false;
     },
 
-    deleteType(id) {
-        if (confirm('Are you sure you want to delete this case type?')) {
+    async deleteType(id) {
+        if (await appConfirm('Are you sure you want to delete this case type?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -347,8 +347,8 @@
         }
     },
 
-    deleteTaxCategory(id) {
-        if (confirm('Are you sure you want to delete this tax category?')) {
+    async deleteTaxCategory(id) {
+        if (await appConfirm('Are you sure you want to delete this tax category?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -373,8 +373,8 @@
         }
     },
 
-    deleteStatus(id) {
-        if (confirm('Are you sure you want to delete this case status?')) {
+    async deleteStatus(id) {
+        if (await appConfirm('Are you sure you want to delete this case status?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -467,8 +467,8 @@
         this.showEditFileTypeModal = false;
     },
 
-    deleteFileType(id) {
-        if (confirm('Are you sure you want to delete this file type?')) {
+    async deleteFileType(id) {
+        if (await appConfirm('Are you sure you want to delete this file type?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -683,8 +683,8 @@
         this.showEditPayeeModal = false;
     },
 
-    deletePayee(id) {
-        if (confirm('Are you sure you want to delete this payee?')) {
+    async deletePayee(id) {
+        if (await appConfirm('Are you sure you want to delete this payee?')) {
             fetch('{{ route("payee.destroy", ["id" => ":id"]) }}'.replace(':id', id), {
                 method: 'DELETE',
                 headers: {
@@ -707,8 +707,8 @@
         }
     },
 
-    deleteSpecialization(id) {
-        if (confirm('Are you sure you want to delete this specialization?')) {
+    async deleteSpecialization(id) {
+        if (await appConfirm('Are you sure you want to delete this specialization?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -733,8 +733,8 @@
         }
     },
 
-    deleteEventStatus(id) {
-        if (confirm('Are you sure you want to delete this event status?')) {
+    async deleteEventStatus(id) {
+        if (await appConfirm('Are you sure you want to delete this event status?')) {
             const formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('_method', 'DELETE');
@@ -1171,12 +1171,12 @@
         @endif
     </div>
     <!-- Add Expense Category Modal -->
-    <div x-show="showExpenseCategoryModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" x-cloak>
-        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div class="mt-3">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-lg font-medium text-gray-900">Add Expense Category</h3>
-                    <button @click="showExpenseCategoryModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showExpenseCategoryModal" class="modal-overlay" x-cloak>
+        <div class="modal-panel ">
+            <div class="">
+                <div class="modal-header ">
+                    <h3 class="modal-title">Add Expense Category</h3>
+                    <button @click="showExpenseCategoryModal = false" class="modal-close">
                         <span class="material-icons">close</span>
                     </button>
                 </div>
@@ -1204,11 +1204,11 @@
                         </select>
                     </div>
 
-                    <div class="flex justify-end space-x-3">
-                        <button type="button" @click="showExpenseCategoryModal = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200">
+                    <div class="modal-footer">
+                        <button type="button" @click="showExpenseCategoryModal = false" class="btn btn-secondary">
                             Cancel
                         </button>
-                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-green-600 border border-transparent rounded-md hover:bg-green-700">
+                        <button type="submit" class="btn btn-primary">
                             Create
                         </button>
                     </div>
@@ -1218,12 +1218,12 @@
     </div>
 
     <!-- Edit Expense Category Modal -->
-    <div x-show="showEditExpenseCategoryModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" x-cloak>
-        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-            <div class="mt-3">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-lg font-medium text-gray-900">Edit Expense Category</h3>
-                    <button @click="showEditExpenseCategoryModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditExpenseCategoryModal" class="modal-overlay" x-cloak>
+        <div class="modal-panel ">
+            <div class="">
+                <div class="modal-header ">
+                    <h3 class="modal-title">Edit Expense Category</h3>
+                    <button @click="showEditExpenseCategoryModal = false" class="modal-close">
                         <span class="material-icons">close</span>
                     </button>
                 </div>
@@ -1254,11 +1254,11 @@
                         </select>
                     </div>
 
-                    <div class="flex justify-end space-x-3">
-                        <button type="button" @click="showEditExpenseCategoryModal = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200">
+                    <div class="modal-footer">
+                        <button type="button" @click="showEditExpenseCategoryModal = false" class="btn btn-secondary">
                             Cancel
                         </button>
-                        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-green-600 border border-transparent rounded-md hover:bg-green-700">
+                        <button type="submit" class="btn btn-primary">
                             Update
                         </button>
                     </div>
@@ -1422,20 +1422,20 @@
     </div>
 
     <!-- Add Section Type Modal -->
-    <div x-show="showSectionTypeModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" x-cloak>
-        <div class="relative top-10 mx-auto p-5 border w-11/12 md:w-4/5 lg:w-3/4 xl:w-2/3 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto">
-            <div class="mt-3">
+    <div x-show="showSectionTypeModal" class="modal-overlay" x-cloak>
+        <div class="modal-panel max-w-4xl">
+            <div class="">
                 <!-- Modal Title with Icon -->
-                <div class="flex items-center gap-x-2 mb-6 pl-1">
+                <div class="modal-header justify-start">
                     <span class="material-icons text-purple-600 text-xl">account_tree</span>
-                    <h3 class="text-lg font-semibold text-gray-900">Add Section Type</h3>
+                    <h3 class="modal-title mr-auto">Add Section Type</h3>
                     <div class="ml-auto">
-                        <button @click="showSectionTypeModal = false" class="text-gray-400 hover:text-gray-600">
+                        <button @click="showSectionTypeModal = false" class="modal-close">
                             <span class="material-icons">close</span>
                         </button>
                     </div>
                 </div>
-                <div class="border-b border-gray-200 mb-6"></div>
+                <div class="hidden"></div>
 
                 <form id="sectionTypeForm" @submit.prevent="submitSectionTypeForm()" class="space-y-4">
                     <!-- Basic Information -->
@@ -1549,11 +1549,11 @@
                         </template>
                     </div>
 
-                    <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-200">
-                        <button type="button" @click="showSectionTypeModal = false" class="px-4 py-2 text-xs font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-sm hover:bg-gray-200" style="border-radius: 2px !important;">
+                    <div class="modal-footer">
+                        <button type="button" @click="showSectionTypeModal = false" class="btn btn-secondary" style="border-radius: 2px !important;">
                             Cancel
                         </button>
-                        <button type="submit" class="px-4 py-2 text-xs font-medium text-white bg-purple-600 border border-transparent rounded-sm hover:bg-purple-700" style="border-radius: 2px !important;">
+                        <button type="submit" class="btn btn-primary" style="border-radius: 2px !important;">
                             Create Section Type
                         </button>
                     </div>
@@ -1563,20 +1563,20 @@
     </div>
 
     <!-- Edit Section Type Modal -->
-    <div x-show="showEditSectionTypeModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" x-cloak>
-        <div class="relative top-10 mx-auto p-5 border w-11/12 md:w-4/5 lg:w-3/4 xl:w-2/3 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto">
-            <div class="mt-3">
+    <div x-show="showEditSectionTypeModal" class="modal-overlay" x-cloak>
+        <div class="modal-panel max-w-4xl">
+            <div class="">
                 <!-- Modal Title with Icon -->
-                <div class="flex items-center gap-x-2 mb-6 pl-1">
+                <div class="modal-header justify-start">
                     <span class="material-icons text-purple-600 text-xl">edit</span>
-                    <h3 class="text-lg font-semibold text-gray-900">Edit Section Type</h3>
+                    <h3 class="modal-title mr-auto">Edit Section Type</h3>
                     <div class="ml-auto">
-                        <button @click="showEditSectionTypeModal = false" class="text-gray-400 hover:text-gray-600">
+                        <button @click="showEditSectionTypeModal = false" class="modal-close">
                             <span class="material-icons">close</span>
                         </button>
                     </div>
                 </div>
-                <div class="border-b border-gray-200 mb-6"></div>
+                <div class="hidden"></div>
 
                 <form id="editSectionTypeForm" @submit.prevent="submitEditSectionTypeForm()" class="space-y-4">
                     <input type="hidden" name="section_type_id" x-model="editSectionTypeForm.id">
@@ -1693,11 +1693,11 @@
                         </template>
                     </div>
 
-                    <div class="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-200">
-                        <button type="button" @click="showEditSectionTypeModal = false" class="px-4 py-2 text-xs font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-sm hover:bg-gray-200" style="border-radius: 2px !important;">
+                    <div class="modal-footer">
+                        <button type="button" @click="showEditSectionTypeModal = false" class="btn btn-secondary" style="border-radius: 2px !important;">
                             Cancel
                         </button>
-                        <button type="submit" class="px-4 py-2 text-xs font-medium text-white bg-purple-600 border border-transparent rounded-sm hover:bg-purple-700" style="border-radius: 2px !important;">
+                        <button type="submit" class="btn btn-primary" style="border-radius: 2px !important;">
                             Update Section Type
                         </button>
                     </div>
@@ -2348,18 +2348,18 @@
     </div>
 
     <!-- Add Type Modal -->
-    <div x-show="showTypeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showTypeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New Case Type</h3>
-                    <button @click="showTypeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showTypeModal" x-cloak class="modal-overlay">
+        <div @click.away="showTypeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New Case Type</h3>
+                    <button @click="showTypeModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitTypeForm()" class="p-6">
+            <form @submit.prevent="submitTypeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Code *</label>
@@ -2380,11 +2380,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showTypeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showTypeModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Type
                     </button>
                 </div>
@@ -2393,18 +2393,18 @@
     </div>
 
     <!-- Edit Type Modal -->
-    <div x-show="showEditTypeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditTypeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit Case Type</h3>
-                    <button @click="showEditTypeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditTypeModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditTypeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit Case Type</h3>
+                    <button @click="showEditTypeModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitEditTypeForm()" class="p-6">
+            <form @submit.prevent="submitEditTypeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Code *</label>
@@ -2425,11 +2425,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditTypeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditTypeModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-yellow-600 text-white text-xs rounded-lg hover:bg-yellow-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Type
                     </button>
                 </div>
@@ -2438,18 +2438,18 @@
     </div>
 
     <!-- Add Tax Category Modal -->
-    <div x-show="showTaxCategoryModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showTaxCategoryModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New Tax Category</h3>
-                    <button @click="showTaxCategoryModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showTaxCategoryModal" x-cloak class="modal-overlay">
+        <div @click.away="showTaxCategoryModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New Tax Category</h3>
+                    <button @click="showTaxCategoryModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitTaxCategoryForm()" class="p-6">
+            <form @submit.prevent="submitTaxCategoryForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Name *</label>
@@ -2475,11 +2475,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showTaxCategoryModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showTaxCategoryModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Tax Category
                     </button>
                 </div>
@@ -2488,18 +2488,18 @@
     </div>
 
     <!-- Edit Tax Category Modal -->
-    <div x-show="showEditTaxCategoryModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditTaxCategoryModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit Tax Category</h3>
-                    <button @click="showEditTaxCategoryModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditTaxCategoryModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditTaxCategoryModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit Tax Category</h3>
+                    <button @click="showEditTaxCategoryModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="updateTaxCategoryForm()" class="p-6">
+            <form @submit.prevent="updateTaxCategoryForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Name *</label>
@@ -2525,11 +2525,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditTaxCategoryModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditTaxCategoryModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Tax Category
                     </button>
                 </div>
@@ -2538,18 +2538,18 @@
     </div>
 
     <!-- Add Status Modal -->
-    <div x-show="showStatusModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showStatusModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New Status</h3>
-                    <button @click="showStatusModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showStatusModal" x-cloak class="modal-overlay">
+        <div @click.away="showStatusModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New Status</h3>
+                    <button @click="showStatusModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitStatusForm()" class="p-6">
+            <form @submit.prevent="submitStatusForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Status Name *</label>
@@ -2583,11 +2583,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showStatusModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showStatusModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Status
                     </button>
                 </div>
@@ -2596,18 +2596,18 @@
     </div>
 
     <!-- Edit Status Modal -->
-    <div x-show="showEditStatusModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditStatusModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit Status</h3>
-                    <button @click="showEditStatusModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditStatusModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditStatusModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit Status</h3>
+                    <button @click="showEditStatusModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitEditStatusForm()" class="p-6">
+            <form @submit.prevent="submitEditStatusForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Status Name *</label>
@@ -2641,11 +2641,11 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditStatusModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditStatusModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-yellow-600 text-white text-xs rounded-lg hover:bg-yellow-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Status
                     </button>
                 </div>
@@ -2654,17 +2654,17 @@
     </div>
 
     <!-- Add File Type Modal -->
-    <div x-show="showFileTypeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showFileTypeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New File Type</h3>
-                    <button @click="showFileTypeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showFileTypeModal" x-cloak class="modal-overlay">
+        <div @click.away="showFileTypeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New File Type</h3>
+                    <button @click="showFileTypeModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
-            <form @submit.prevent="submitFileTypeForm()" class="p-6">
+            <form @submit.prevent="submitFileTypeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Code *</label>
@@ -2682,26 +2682,26 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showFileTypeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">Cancel</button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors">Save File Type</button>
+                <div class="modal-footer">
+                    <button type="button" @click="showFileTypeModal = false" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save File Type</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Edit File Type Modal -->
-    <div x-show="showEditFileTypeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditFileTypeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit File Type</h3>
-                    <button @click="showEditFileTypeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditFileTypeModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditFileTypeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit File Type</h3>
+                    <button @click="showEditFileTypeModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
-            <form @submit.prevent="submitEditFileTypeForm()" class="p-6">
+            <form @submit.prevent="submitEditFileTypeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Code *</label>
@@ -2719,9 +2719,9 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditFileTypeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">Cancel</button>
-                    <button type="submit" class="px-4 py-2 bg-yellow-600 text-white text-xs rounded-lg hover:bg-yellow-700 transition-colors">Update File Type</button>
+                <div class="modal-footer">
+                    <button type="button" @click="showEditFileTypeModal = false" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update File Type</button>
                 </div>
             </form>
         </div>
@@ -3479,8 +3479,8 @@
             });
         },
 
-        deleteAgency(id) {
-            if (!confirm('Delete this agency?')) return;
+        async deleteAgency(id) {
+            if (!await appConfirm('Delete this agency?')) return;
 
             const fd = new FormData();
             fd.append('_token', '{{ csrf_token() }}');
@@ -3726,9 +3726,9 @@
         </div>
 
         <!-- Add Agency Modal -->
-        <div x-show="showAgencyModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div @click.away="showAgencyModal=false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
-                <h3 class="text-lg font-semibold text-gray-800 mb-4">Add Agency</h3>
+        <div x-show="showAgencyModal" x-cloak class="modal-overlay">
+            <div @click.away="showAgencyModal=false" class="modal-panel ">
+                <div class="modal-header"><h3 class="modal-title">Add Agency</h3><button type="button" class="modal-close" @click="showAgencyModal = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Name *</label>
@@ -3741,18 +3741,18 @@
                             <option value="inactive">Inactive</option>
                         </select>
                     </div>
-                    <div class="flex justify-end gap-2">
-                        <button @click="showAgencyModal=false" class="px-3 py-1 bg-gray-500 text-white text-xs rounded">Cancel</button>
-                        <button @click="submitAgency()" class="px-3 py-1 bg-blue-600 text-white text-xs rounded">Save</button>
+                    <div class="modal-footer">
+                        <button @click="showAgencyModal=false" class="btn btn-secondary">Cancel</button>
+                        <button @click="submitAgency()" class="btn btn-primary">Save</button>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Edit Agency Modal -->
-        <div x-show="showEditAgencyModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div @click.away="showEditAgencyModal=false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
-                <h3 class="text-lg font-semibold text-gray-800 mb-4">Edit Agency</h3>
+        <div x-show="showEditAgencyModal" x-cloak class="modal-overlay">
+            <div @click.away="showEditAgencyModal=false" class="modal-panel ">
+                <div class="modal-header"><h3 class="modal-title">Edit Agency</h3><button type="button" class="modal-close" @click="showEditAgencyModal = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Name *</label>
@@ -3765,45 +3765,45 @@
                             <option value="inactive">Inactive</option>
                         </select>
                     </div>
-                    <div class="flex justify-end gap-2">
-                        <button @click="showEditAgencyModal=false" class="px-3 py-1 bg-gray-500 text-white text-xs rounded">Cancel</button>
-                        <button @click="submitEditAgency()" class="px-3 py-1 bg-yellow-600 text-white text-xs rounded">Update</button>
+                    <div class="modal-footer">
+                        <button @click="showEditAgencyModal=false" class="btn btn-secondary">Cancel</button>
+                        <button @click="submitEditAgency()" class="btn btn-primary">Update</button>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Bulk Import Modal -->
-        <div x-show="showBulkAgencyModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div @click.away="showBulkAgencyModal=false" class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 p-6">
-                <h3 class="text-lg font-semibold text-gray-800 mb-4">Bulk Import Agencies (max 50 per import)</h3>
+        <div x-show="showBulkAgencyModal" x-cloak class="modal-overlay">
+            <div @click.away="showBulkAgencyModal=false" class="modal-panel max-w-lg">
+                <div class="modal-header"><h3 class="modal-title">Bulk Import Agencies (max 50 per import)</h3><button type="button" class="modal-close" @click="showBulkAgencyModal = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                 <p class="text-xs text-gray-600 mb-2">Paste one agency name per line.</p>
                 <textarea x-model="bulkText" rows="10" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g.
 JABATAN KEBAJIKAN MASYARAKAT
 KETUA POLIS NEGERI PERAK
 KETUA POLIS PAHANG
 AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
-                <div class="flex justify-end gap-2 mt-4">
-                    <button @click="showBulkAgencyModal=false" class="px-3 py-1 bg-gray-500 text-white text-xs rounded">Cancel</button>
-                    <button @click="submitBulk()" class="px-3 py-1 bg-indigo-600 text-white text-xs rounded">Import</button>
+                <div class="modal-footer">
+                    <button @click="showBulkAgencyModal=false" class="btn btn-secondary">Cancel</button>
+                    <button @click="submitBulk()" class="btn btn-primary">Import</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Add Specialization Modal -->
-    <div x-show="showSpecializationModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showSpecializationModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New Specialization</h3>
-                    <button @click="showSpecializationModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showSpecializationModal" x-cloak class="modal-overlay">
+        <div @click.away="showSpecializationModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New Specialization</h3>
+                    <button @click="showSpecializationModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitSpecializationForm()" class="p-6">
+            <form @submit.prevent="submitSpecializationForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Specialist Name *</label>
@@ -3824,11 +3824,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showSpecializationModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showSpecializationModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Specialization
                     </button>
                 </div>
@@ -3837,18 +3837,18 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
     </div>
 
     <!-- Edit Specialization Modal -->
-    <div x-show="showEditSpecializationModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditSpecializationModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit Specialization</h3>
-                    <button @click="showEditSpecializationModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditSpecializationModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditSpecializationModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit Specialization</h3>
+                    <button @click="showEditSpecializationModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitEditSpecializationForm()" class="p-6">
+            <form @submit.prevent="submitEditSpecializationForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Specialist Name *</label>
@@ -3869,11 +3869,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditSpecializationModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditSpecializationModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-yellow-600 text-white text-xs rounded-lg hover:bg-yellow-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Specialization
                     </button>
                 </div>
@@ -3882,18 +3882,18 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
     </div>
 
     <!-- Add Event Status Modal -->
-    <div x-show="showEventStatusModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEventStatusModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Add New Event Status</h3>
-                    <button @click="showEventStatusModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEventStatusModal" x-cloak class="modal-overlay">
+        <div @click.away="showEventStatusModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Add New Event Status</h3>
+                    <button @click="showEventStatusModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitEventStatusForm()" class="p-6">
+            <form @submit.prevent="submitEventStatusForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Status Name *</label>
@@ -3950,11 +3950,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEventStatusModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEventStatusModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-orange-600 text-white text-xs rounded-lg hover:bg-orange-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Event Status
                     </button>
                 </div>
@@ -3963,18 +3963,18 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
     </div>
 
     <!-- Edit Event Status Modal -->
-    <div x-show="showEditEventStatusModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditEventStatusModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-lg font-semibold text-gray-800">Edit Event Status</h3>
-                    <button @click="showEditEventStatusModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditEventStatusModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditEventStatusModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <div class="contents">
+                    <h3 class="modal-title">Edit Event Status</h3>
+                    <button @click="showEditEventStatusModal = false" class="modal-close">
                         <span class="material-icons text-xl">close</span>
                     </button>
                 </div>
             </div>
 
-            <form @submit.prevent="submitEditEventStatusForm()" class="p-6">
+            <form @submit.prevent="submitEditEventStatusForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Status Name *</label>
@@ -4031,11 +4031,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditEventStatusModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditEventStatusModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-orange-600 text-white text-xs rounded-lg hover:bg-orange-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Event Status
                     </button>
                 </div>
@@ -4044,16 +4044,16 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
     </div>
 
     <!-- Add Payee Modal -->
-    <div x-show="showPayeeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showPayeeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="flex items-center justify-between p-4 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-800">Add New Payee</h3>
-                <button @click="showPayeeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showPayeeModal" x-cloak class="modal-overlay">
+        <div @click.away="showPayeeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <h3 class="modal-title">Add New Payee</h3>
+                <button @click="showPayeeModal = false" class="modal-close">
                     <span class="material-icons">close</span>
                 </button>
             </div>
 
-            <form @submit.prevent="submitPayeeForm()" class="p-6">
+            <form @submit.prevent="submitPayeeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Payee Name *</label>
@@ -4099,11 +4099,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showPayeeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showPayeeModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Save Payee
                     </button>
                 </div>
@@ -4112,16 +4112,16 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
     </div>
 
     <!-- Edit Payee Modal -->
-    <div x-show="showEditPayeeModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div @click.away="showEditPayeeModal = false" class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div class="flex items-center justify-between p-4 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-800">Edit Payee</h3>
-                <button @click="showEditPayeeModal = false" class="text-gray-400 hover:text-gray-600">
+    <div x-show="showEditPayeeModal" x-cloak class="modal-overlay">
+        <div @click.away="showEditPayeeModal = false" class="modal-panel ">
+            <div class="modal-header ">
+                <h3 class="modal-title">Edit Payee</h3>
+                <button @click="showEditPayeeModal = false" class="modal-close">
                     <span class="material-icons">close</span>
                 </button>
             </div>
 
-            <form @submit.prevent="submitEditPayeeForm()" class="p-6">
+            <form @submit.prevent="submitEditPayeeForm()" class="">
                 <div class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Payee Name *</label>
@@ -4167,11 +4167,11 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
                     </div>
                 </div>
 
-                <div class="flex justify-end space-x-3 mt-6">
-                    <button type="button" @click="showEditPayeeModal = false" class="px-4 py-2 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors">
+                <div class="modal-footer">
+                    <button type="button" @click="showEditPayeeModal = false" class="btn btn-secondary">
                         Cancel
                     </button>
-                    <button type="submit" class="px-4 py-2 bg-yellow-600 text-white text-xs rounded-lg hover:bg-yellow-700 transition-colors">
+                    <button type="submit" class="btn btn-primary">
                         Update Payee
                     </button>
                 </div>
@@ -4299,8 +4299,8 @@ function submitEditStatusForm() {
     this.showEditStatusModal = false;
 }
 
-function deleteType(id) {
-    if (confirm('Are you sure you want to delete this case type?')) {
+async function deleteType(id) {
+    if (await appConfirm('Are you sure you want to delete this case type?')) {
         const formData = new FormData();
         formData.append('_token', '{{ csrf_token() }}');
         formData.append('_method', 'DELETE');
@@ -4325,8 +4325,8 @@ function deleteType(id) {
     }
 }
 
-function deleteStatus(id) {
-    if (confirm('Are you sure you want to delete this case status?')) {
+async function deleteStatus(id) {
+    if (await appConfirm('Are you sure you want to delete this case status?')) {
         const formData = new FormData();
         formData.append('_token', '{{ csrf_token() }}');
         formData.append('_method', 'DELETE');
@@ -4409,8 +4409,8 @@ function submitEditFileTypeForm() {
     this.showEditFileTypeModal = false;
 }
 
-function deleteFileType(id) {
-    if (confirm('Are you sure you want to delete this file type?')) {
+async function deleteFileType(id) {
+    if (await appConfirm('Are you sure you want to delete this file type?')) {
         const formData = new FormData();
         formData.append('_token', '{{ csrf_token() }}');
         formData.append('_method', 'DELETE');
@@ -4496,8 +4496,8 @@ function submitEditPayeeForm() {
     });
 }
 
-function deletePayee(id) {
-    if (confirm('Are you sure you want to delete this payee?')) {
+async function deletePayee(id) {
+    if (await appConfirm('Are you sure you want to delete this payee?')) {
         fetch('{{ route("payee.destroy", ["id" => ":id"]) }}'.replace(':id', id), {
             method: 'DELETE',
             headers: {
@@ -4572,8 +4572,8 @@ function submitEditExpenseCategoryForm() {
     });
 }
 
-function deleteExpenseCategory(id) {
-    if (confirm('Are you sure you want to delete this expense category?')) {
+async function deleteExpenseCategory(id) {
+    if (await appConfirm('Are you sure you want to delete this expense category?')) {
         fetch('{{ route("settings.category.expense-category.destroy", ["expenseCategory" => ":id"]) }}'.replace(':id', id), {
             method: 'DELETE',
             headers: {
@@ -4732,8 +4732,8 @@ function submitEditSectionTypeForm() {
     });
 }
 
-function deleteSectionType(id) {
-    if (confirm('Are you sure you want to delete this section type?')) {
+async function deleteSectionType(id) {
+    if (await appConfirm('Are you sure you want to delete this section type?')) {
         fetch(`/settings/category/section-type/${id}`, {
             method: 'DELETE',
             headers: {

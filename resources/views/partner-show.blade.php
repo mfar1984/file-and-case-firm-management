@@ -29,7 +29,7 @@
                             {{ $partner->is_banned ? 'Unban Partner' : 'Ban Partner' }}
                         </button>
                     </form>
-                    <form action="{{ route('partner.destroy', $partner->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this partner? This action cannot be undone.')" class="inline">
+                    <form action="{{ route('partner.destroy', $partner->id) }}" method="POST" data-confirm="Are you sure you want to delete this partner? This action cannot be undone." class="inline">
                         @csrf
                         @method('DELETE')
                         <button class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded-md text-xs font-medium flex items-center">

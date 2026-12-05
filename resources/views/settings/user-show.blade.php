@@ -229,8 +229,8 @@
 </div>
 
 <script>
-function resetPassword(userId) {
-    if (confirm('Are you sure you want to reset the password for this user? A new password will be generated.')) {
+async function resetPassword(userId) {
+    if (await appConfirm('Are you sure you want to reset the password for this user? A new password will be generated.')) {
         // Show loading state
         const button = event.target;
         const originalText = button.innerHTML;
@@ -246,11 +246,13 @@ function resetPassword(userId) {
             }
         })
         .then(response => response.json())
-        .then(data => {
+        .then(async data => {
             if (data.success) {
-                alert(data.new_password
-                    ? `Password reset successfully!\n\nNew Password: ${data.new_password}\n\nPlease inform the user of their new password.`
-                    : data.message);
+                if (data.new_password) {
+                    await appMessage(`New password: ${data.new_password}\n\nCopy it now and give it to the user. It will not be shown again.`, { title: 'Password reset' });
+                } else {
+                    notify(data.message, 'success');
+                }
                 // Refresh page to show updated status
                 location.reload();
             } else {
@@ -269,8 +271,8 @@ function resetPassword(userId) {
     }
 }
 
-function verifyEmail(userId) {
-    if (confirm('Are you sure you want to mark this user\'s email as verified?')) {
+async function verifyEmail(userId) {
+    if (await appConfirm('Are you sure you want to mark this user\'s email as verified?')) {
         // Show loading state
         const button = event.target;
         const originalText = button.innerHTML;
@@ -307,8 +309,8 @@ function verifyEmail(userId) {
     }
 }
 
-function deleteUser(userId) {
-    if (confirm('Are you sure you want to delete this user? This action cannot be undone and will remove all associated data.')) {
+async function deleteUser(userId) {
+    if (await appConfirm('Are you sure you want to delete this user? This action cannot be undone and will remove all associated data.')) {
         // Create a form and submit it
         const form = document.createElement('form');
         form.method = 'POST';

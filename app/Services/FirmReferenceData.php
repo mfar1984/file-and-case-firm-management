@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * Gives a new firm its own copy of the reference data (case types, case
  * statuses, file types, ...) so its dropdowns are not empty. Rows are copied
  * from an existing firm; tables where the new firm already has rows are left
- * alone. Section types are not copied: global ones (firm_id null) are shared.
+ * alone. Section types are copied with their initiating documents and custom
+ * fields (the firm scope never shows rows with a null firm_id).
  */
 class FirmReferenceData
 {
@@ -63,6 +64,46 @@ class FirmReferenceData
             }
         });
 
+        $sections = $this->copySections($fromFirmId, $to->id);
+        if ($sections) {
+            $copied['section_types'] = $sections;
+        }
+
         return $copied;
+    }
+
+    /** Copy section types, their initiating documents and custom fields. Returns sections copied. */
+    public function copySections(int $fromFirmId, int $toFirmId): int
+    {
+        if (DB::table('section_types')->where('firm_id', $toFirmId)->exists()) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($fromFirmId, $toFirmId) {
+            $now = now();
+            $count = 0;
+            foreach (DB::table('section_types')->where('firm_id', $fromFirmId)->orderBy('id')->get() as $section) {
+                $data = (array) $section;
+                $oldId = $data['id'];
+                unset($data['id']);
+                $newId = DB::table('section_types')->insertGetId(['firm_id' => $toFirmId, 'created_at' => $now, 'updated_at' => $now] + $data);
+
+                foreach (['case_initiating_documents', 'section_custom_fields'] as $child) {
+                    $rows = DB::table($child)->where('section_type_id', $oldId)->orderBy('id')->get()
+                        ->map(function ($row) use ($newId, $toFirmId, $now) {
+                            $row = (array) $row;
+                            unset($row['id']);
+
+                            return ['section_type_id' => $newId, 'firm_id' => $toFirmId, 'created_at' => $now, 'updated_at' => $now] + $row;
+                        })->all();
+                    if ($rows) {
+                        DB::table($child)->insert($rows);
+                    }
+                }
+                $count++;
+            }
+
+            return $count;
+        });
     }
 }

@@ -514,8 +514,8 @@ function exportLogs() {
     window.URL.revokeObjectURL(url);
 }
 
-function clearAllLogs() {
-    if (confirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
+async function clearAllLogs() {
+    if (await appConfirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
         fetch('/settings/log/clear', {
             method: 'POST',
             headers: {
@@ -538,8 +538,8 @@ function clearAllLogs() {
     }
 }
 
-function clearAllLogs() {
-    if (confirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
+async function clearAllLogs() {
+    if (await appConfirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
         fetch('{{ route("settings.log.clear") }}', {
             method: 'DELETE',
             headers: {

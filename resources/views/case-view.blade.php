@@ -108,6 +108,36 @@
                             <label class="block text-xs font-medium text-gray-700 mb-1">Created By</label>
                             <p class="text-[11px] text-gray-900">{{ $case->createdBy->name ?? 'N/A' }}</p>
                         </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Our Client's Role</label>
+                            <p class="text-[11px] text-gray-900">{{ $case->client_role ?: 'Not set' }}</p>
+                        </div>
+                        @if($case->closed_at)
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Closed On</label>
+                            <p class="text-[11px] text-gray-900">{{ $case->closed_at->format('d M Y') }}</p>
+                        </div>
+                        <div x-data="{ editing: false }">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Keep File Until</label>
+                            <div x-show="!editing" class="flex items-center gap-2">
+                                <p class="text-[11px] {{ $case->retention_until && $case->retention_until->lte(today()) ? 'text-red-700 font-medium' : 'text-gray-900' }}">
+                                    {{ $case->retention_until?->format('d M Y') ?? 'Not set' }}
+                                    @if($case->retention_until && $case->retention_until->lte(today())) (can be disposed) @endif
+                                </p>
+                                @can('edit-cases')
+                                    <button type="button" @click="editing = true" class="text-blue-600 hover:text-blue-800" title="Change retention date"><span class="material-icons">edit_calendar</span></button>
+                                @endcan
+                            </div>
+                            @can('edit-cases')
+                                <form x-show="editing" x-cloak method="POST" action="{{ route('case.retention', $case->id) }}" class="flex items-center gap-2">
+                                    @csrf @method('PUT')
+                                    <input type="date" name="retention_until" value="{{ $case->retention_until?->toDateString() }}" required class="px-2 py-1 border border-gray-300 rounded-sm text-xs">
+                                    <button type="submit" class="bg-blue-600 text-white px-2 py-1 rounded-sm text-xs">Save</button>
+                                    <button type="button" @click="editing = false" class="border border-gray-300 bg-white text-gray-700 px-2 py-1 rounded-sm text-xs">Cancel</button>
+                                </form>
+                            @endcan
+                        </div>
+                        @endif
 
                         <!-- Section Information -->
                         @if($sectionType)
@@ -163,12 +193,13 @@
                 </div>
             </div>
 
+            @php $sides = \App\Support\LegalConfig::sides($sectionCode ?? null); @endphp
             <!-- Applicant Information -->
             <div class="bg-blue-50 p-4 rounded-sm mb-6" style="border-radius: 2px !important;">
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
                     <div class="flex items-center">
                         <span class="material-icons mr-2 text-xs">person</span>
-                        <h2 class="text-sm font-semibold">Applicant Information</h2>
+                        <h2 class="text-sm font-semibold">{{ $sides['applicant']['label'] }}</h2>
                     </div>
                 </div>
                 <div class="px-0 py-4">
@@ -181,6 +212,7 @@
                                 <thead class="bg-blue-50">
                                     <tr>
                                         <th class="pl-7 pr-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Full Name</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IC/Passport</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
@@ -192,6 +224,7 @@
                                     @foreach($applicants as $applicant)
                                         <tr class="hover:bg-grey-50">
                                             <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">{{ $applicant->name }}</td>
+                                            <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->role ?: '-' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->ic_passport ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->phone ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->email ?? 'N/A' }}</td>
@@ -205,7 +238,7 @@
                     @else
                         <div class="text-center py-6">
                             <span class="material-icons text-gray-400 text-3xl mb-2">person_outline</span>
-                            <p class="text-xs text-gray-500">No applicant information available.</p>
+                            <p class="text-xs text-gray-500">No parties on this side yet.</p>
                         </div>
                     @endif
                 </div>
@@ -216,7 +249,7 @@
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
                     <div class="flex items-center">
                         <span class="material-icons mr-2 text-xs">person_remove</span>
-                        <h2 class="text-sm font-semibold">Respondent Information</h2>
+                        <h2 class="text-sm font-semibold">{{ $sides['respondent']['label'] }}</h2>
                     </div>
                 </div>
                 <div class="px-0 py-4">
@@ -229,6 +262,7 @@
                                 <thead class="bg-blue-50">
                                     <tr>
                                         <th class="pl-7 pr-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Full Name</th>
+                                        <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IC/Passport</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
                                         <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
@@ -240,6 +274,7 @@
                                     @foreach($respondents as $respondent)
                                         <tr class="hover:bg-grey-50">
                                             <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">{{ $respondent->name }}</td>
+                                            <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->role ?: '-' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->ic_passport ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->phone ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->email ?? 'N/A' }}</td>
@@ -252,8 +287,8 @@
                         </div>
                     @else
                         <div class="text-center py-6">
-                            <span class="material-icons text-gray-400 text-3xl mb-2">person_remove_outlined</span>
-                            <p class="text-xs text-gray-500">No respondents assigned to this case.</p>
+                            <span class="material-icons text-gray-400 text-3xl mb-2">person_remove</span>
+                            <p class="text-xs text-gray-500">No parties on this side yet.</p>
                         </div>
                     @endif
                 </div>
@@ -457,6 +492,9 @@
 
 
 
+            <!-- Workflow -->
+            @include('partials.case-workflow')
+
             <!-- Case Timeline -->
             <div class="bg-blue-50 p-4 rounded-sm mb-6">
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
@@ -582,7 +620,7 @@
                                     <a href="{{ route('file-management.download', $file->id) }}" class="p-1 bg-green-50 rounded-sm hover:bg-green-100 border border-green-100" title="Download" style="border-radius: 2px !important;">
                                         <span class="material-icons text-green-600 text-xs">download</span>
                                     </a>
-                                    <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this file?')">
+                                    <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="p-1 bg-red-50 rounded-sm hover:bg-red-100 border border-red-100" title="Delete" style="border-radius: 2px !important;">
@@ -677,21 +715,21 @@
      @close-modal.window="open = false"
      x-show="open" 
      x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto" 
+     class="modal-overlay" 
      style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+    <div class="contents">
+        <div class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
         
-        <div class="inline-block align-bottom bg-white rounded-sm text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full" style="border-radius: 2px !important;">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-sm bg-purple-100 sm:mx-0 sm:h-10 sm:w-10" style="border-radius: 2px !important;">
+        <div class="modal-panel max-w-lg" style="border-radius: 2px !important;">
+            <div class="">
+                <div class="">
+                    <div class="hidden" style="border-radius: 2px !important;">
                         <span class="material-icons text-purple-600">upload_file</span>
                     </div>
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                        <h3 class="text-sm leading-6 font-medium text-gray-900 mb-4">Add New Document</h3>
+                    <div class="">
+                        <div class="modal-header"><h3 class="modal-title">Add New Document</h3><button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                         
                         <form class="space-y-4">
                             <div>
@@ -730,11 +768,11 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button type="button" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded-sm text-xs font-medium" style="border-radius: 2px !important;">
+            <div class="modal-footer flex-row-reverse justify-start">
+                <button type="button" class="btn btn-primary" style="border-radius: 2px !important;">
                     Upload Document
                 </button>
-                <button @click="open = false" type="button" class="mt-3 bg-white text-gray-700 hover:bg-gray-50 px-3 py-1 rounded-sm text-xs font-medium border border-gray-300 sm:mt-0 sm:mr-4" style="border-radius: 2px !important; margin-right: 16px !important;">
+                <button @click="open = false" type="button" class="btn btn-secondary" style="border-radius: 2px !important; ">
                     Cancel
                 </button>
             </div>
@@ -771,23 +809,23 @@
      @close-modal.window="open = false; if (window.activeTimelineModal === $data) window.activeTimelineModal = null;"
      x-show="open" 
      x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto" 
+     class="modal-overlay" 
      style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+    <div class="contents">
+        <div class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
         
-        <div class="inline-block align-bottom bg-white rounded-sm text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full" style="border-radius: 2px !important;">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+        <div class="modal-panel max-w-4xl" style="border-radius: 2px !important;">
+            <div class="">
+                <div class="">
+                    <div class="">
                         <!-- Modal Title with Icon, left-aligned and inline with input fields -->
-                        <div class="flex items-center gap-x-2 mb-6 pl-1">
+                        <div class="modal-header justify-start">
                             <span class="material-icons text-green-600 text-xl">event</span>
-                            <h3 class="text-lg font-semibold text-gray-900">Add Timeline Event</h3>
-                        </div>
-                        <div class="border-b border-gray-200 mb-6"></div>
+                            <h3 class="modal-title mr-auto">Add Timeline Event</h3>
+                        <button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
+                        <div class="hidden"></div>
                         
                         <form id="timelineForm" class="space-y-4" @submit.prevent="submitTimelineEvent()">
                             @csrf
@@ -802,7 +840,7 @@
                                     <select x-model="timelineData.event_type" name="event_type" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-green-500" required style="border-radius: 2px !important;">
                                         <option value="">Select Type</option>
                                         <option value="consultation">Consultation</option>
-                                        <option value="court_hearing">Court Hearing</option>
+                                        <option value="court_hearing">Court Hearing</option><option value="mention">Mention (Sebutan)</option><option value="case_management">Case Management (CM)</option><option value="trial">Trial (Bicara)</option><option value="mediation">Mediation</option>
                                         <option value="document_filing">Document Filing</option>
                                         <option value="payment">Payment</option>
                                         <option value="settlement">Settlement</option>
@@ -980,11 +1018,11 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button type="button" @click="submitTimelineEvent()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-sm text-xs font-medium" :disabled="isSubmitting" style="border-radius: 2px !important;">
+            <div class="modal-footer flex-row-reverse justify-start">
+                <button type="button" @click="submitTimelineEvent()" class="btn btn-primary" :disabled="isSubmitting" style="border-radius: 2px !important;">
                     <span x-text="isSubmitting ? 'Adding...' : 'Add Event'"></span>
                 </button>
-                <button @click="open = false; resetTimelineForm()" type="button" class="mt-3 bg-white text-gray-700 hover:bg-gray-50 px-3 py-1 rounded-sm text-xs font-medium border border-gray-300 sm:mt-0 sm:mr-4" style="border-radius: 2px !important; margin-right: 16px !important;">
+                <button @click="open = false; resetTimelineForm()" type="button" class="btn btn-secondary" style="border-radius: 2px !important; ">
                     Cancel
                 </button>
             </div>
@@ -1000,23 +1038,23 @@
      @close-modal.window="open = false; if (window.activeTimelineModal === $data) window.activeTimelineModal = null;"
      x-show="open"
      x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto"
+     class="modal-overlay"
      style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+    <div class="contents">
+        <div class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
 
-        <div class="inline-block align-bottom bg-white rounded-sm text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full" style="border-radius: 2px !important;">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+        <div class="modal-panel max-w-4xl" style="border-radius: 2px !important;">
+            <div class="">
+                <div class="">
+                    <div class="">
                         <!-- Modal Title with Icon, left-aligned and inline with input fields -->
-                        <div class="flex items-center gap-x-2 mb-6 pl-1">
+                        <div class="modal-header justify-start">
                             <span class="material-icons text-blue-600 text-xl">edit</span>
-                            <h3 class="text-lg font-semibold text-gray-900">Edit Timeline Event</h3>
-                        </div>
-                        <div class="border-b border-gray-200 mb-6"></div>
+                            <h3 class="modal-title mr-auto">Edit Timeline Event</h3>
+                        <button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
+                        <div class="hidden"></div>
 
                         <form class="space-y-4" @submit.prevent="submitEditTimelineEventFromForm({{ $event->id }}, $data)">
                             @csrf
@@ -1032,7 +1070,7 @@
                                     <select x-model="timelineData.event_type" name="event_type" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" required style="border-radius: 2px !important;">
                                         <option value="">Select Type</option>
                                         <option value="consultation">Consultation</option>
-                                        <option value="court_hearing">Court Hearing</option>
+                                        <option value="court_hearing">Court Hearing</option><option value="mention">Mention (Sebutan)</option><option value="case_management">Case Management (CM)</option><option value="trial">Trial (Bicara)</option><option value="mediation">Mediation</option>
                                         <option value="document_filing">Document Filing</option>
                                         <option value="payment">Payment</option>
                                         <option value="settlement">Settlement</option>
@@ -1210,11 +1248,11 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button type="button" @click="submitEditTimelineEventFromForm({{ $event->id }}, $data)" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium" :disabled="isSubmitting" style="border-radius: 2px !important;">
+            <div class="modal-footer flex-row-reverse justify-start">
+                <button type="button" @click="submitEditTimelineEventFromForm({{ $event->id }}, $data)" class="btn btn-primary" :disabled="isSubmitting" style="border-radius: 2px !important;">
                     <span x-text="isSubmitting ? 'Updating...' : 'Update Event'"></span>
                 </button>
-                <button @click="open = false" type="button" class="mt-3 bg-white text-gray-700 hover:bg-gray-50 px-3 py-1 rounded-sm text-xs font-medium border border-gray-300 sm:mt-0 sm:mr-4" style="border-radius: 2px !important; margin-right: 16px !important;">
+                <button @click="open = false" type="button" class="btn btn-secondary" style="border-radius: 2px !important; ">
                     Cancel
                 </button>
             </div>
@@ -1229,21 +1267,21 @@
      @close-modal.window="open = false"
      x-show="open" 
      x-cloak
-     class="fixed inset-0 z-50 overflow-y-auto" 
+     class="modal-overlay" 
      style="display: none;">
-    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+    <div class="contents">
+        <div class="hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
         
-        <div class="inline-block align-bottom bg-white rounded-sm text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full" style="border-radius: 2px !important;">
-            <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-sm bg-blue-100 sm:mx-0 sm:h-10 sm:w-10" style="border-radius: 2px !important;">
+        <div class="modal-panel max-w-4xl" style="border-radius: 2px !important;">
+            <div class="">
+                <div class="">
+                    <div class="hidden" style="border-radius: 2px !important;">
                         <span class="material-icons text-blue-600 text-xs">folder</span>
                     </div>
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                        <h3 class="text-sm leading-6 font-medium text-gray-900 mb-4">File Management</h3>
+                    <div class="">
+                        <div class="modal-header"><h3 class="modal-title">File Management</h3><button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
                         
                         <!-- File Upload Section -->
                         <div class="bg-gray-50 p-4 rounded-sm mb-6">
@@ -1316,7 +1354,7 @@
                                             <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-1 bg-purple-50 rounded-sm hover:bg-purple-100 border border-purple-100" title="Change Status" style="border-radius: 2px !important;">
                                                 <span class="material-icons text-purple-600 text-xs">swap_horiz</span>
                                             </button>
-                                            <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this file?')">
+                                            <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="p-1 bg-red-50 rounded-sm hover:bg-red-100 border border-red-100" title="Delete" style="border-radius: 2px !important;">
@@ -1337,8 +1375,8 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button @click="open = false" type="button" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1 rounded-sm text-xs font-medium" style="border-radius: 2px !important;">
+            <div class="modal-footer flex-row-reverse justify-start">
+                <button @click="open = false" type="button" class="btn btn-secondary" style="border-radius: 2px !important;">
                     Close
                 </button>
             </div>
@@ -1347,10 +1385,10 @@
 </div>
 
 <!-- File Status Modal -->
-<div class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden" id="statusModal">
-    <div class="flex items-center justify-center min-h-screen">
-        <div class="bg-white rounded-sm p-6 w-96" style="border-radius: 2px !important;">
-            <h3 class="text-lg font-bold mb-4">Change File Status</h3>
+<div class="hidden modal-overlay" id="statusModal">
+    <div class="contents">
+        <div class="modal-panel " style="border-radius: 2px !important;">
+            <div class="modal-header"><h3 class="modal-title">Change File Status</h3><button type="button" class="modal-close" onclick="closeStatusModal()" aria-label="Close"><span class="material-icons">close</span></button></div>
             <form id="statusForm" method="POST">
                 @csrf
                 @method('PATCH')
@@ -1383,9 +1421,9 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex justify-end space-x-2 mt-6">
-                    <button type="button" onclick="closeStatusModal()" class="px-4 py-2 text-gray-600 border border-gray-300 rounded">Cancel</button>
-                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded">Update Status</button>
+                <div class="modal-footer">
+                    <button type="button" onclick="closeStatusModal()" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Status</button>
                 </div>
             </form>
         </div>
@@ -1922,8 +1960,8 @@ function submitEditTimelineEventFromForm(eventId, alpineContext) {
 }
 
 // Delete timeline event function
-function deleteTimelineEvent(eventId) {
-    if (!confirm('Are you sure you want to delete this timeline event? This action cannot be undone.')) {
+async function deleteTimelineEvent(eventId) {
+    if (!await appConfirm('Are you sure you want to delete this timeline event? This action cannot be undone.')) {
         return;
     }
 
