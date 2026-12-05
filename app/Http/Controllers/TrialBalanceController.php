@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\DB;
+
 use Illuminate\Http\Request;
 use App\Models\Receipt;
 use App\Models\Bill;
@@ -74,7 +76,7 @@ class TrialBalanceController extends Controller
     private function processCashAccounts(&$accounts, $startDate, $endDate)
     {
         // Calculate final cash balance using proper double-entry logic
-        $totalOpeningBalance = OpeningBalance::where('status', 1)->sum('debit_myr');
+        $totalOpeningBalance = OpeningBalance::where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
         $totalReceipts = Receipt::whereBetween('receipt_date', [$startDate, $endDate])
             ->sum('amount_paid');
         $totalBills = Bill::whereBetween('bill_date', [$startDate, $endDate])
@@ -203,7 +205,7 @@ class TrialBalanceController extends Controller
     private function processEquityAccounts(&$accounts, $startDate, $endDate)
     {
         // Owner's Capital (from opening balances)
-        $totalOpeningBalance = OpeningBalance::where('status', 1)->sum('debit_myr');
+        $totalOpeningBalance = OpeningBalance::where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
 
         $accounts[] = [
             'account_name' => 'Owner\'s Capital',

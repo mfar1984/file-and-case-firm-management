@@ -34,7 +34,7 @@
         if (str_contains($t, 'dokumen asal') || str_contains($t, 'original document')) {
             $out[] = ['label' => 'Original documents', 'icon' => 'inventory_2', 'href' => '#originals'];
         }
-        if (str_contains($t, 'akaun klien') || str_contains($t, 'client account')) {
+        if ((str_contains($t, 'akaun klien') || str_contains($t, 'client account')) && auth()->user()->can('view-accounting')) {
             $out[] = ['label' => 'Client account', 'icon' => 'account_balance_wallet', 'href' => '#client-account'];
         }
         return $out;

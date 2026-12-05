@@ -696,6 +696,8 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @include('settings.partials.role-other-permissions', ['mode' => 'form', 'matrix' => ['checkout-files', 'create-bills', 'create-cases', 'create-clients', 'create-events', 'create-invoices', 'create-partners', 'create-quotations', 'create-receipts', 'create-users', 'create-vouchers', 'delete-bills', 'delete-cases', 'delete-clients', 'delete-events', 'delete-files', 'delete-invoices', 'delete-partners', 'delete-quotations', 'delete-receipts', 'delete-users', 'delete-vouchers', 'edit-bills', 'edit-cases', 'edit-clients', 'edit-events', 'edit-invoices', 'edit-partners', 'edit-quotations', 'edit-receipts', 'edit-users', 'edit-vouchers', 'manage-firm-settings', 'manage-roles', 'manage-system-logs', 'manage-system-settings', 'upload-files', 'view-accounting', 'view-calendar', 'view-cases', 'view-clients', 'view-files', 'view-overview', 'view-partners', 'view-settings', 'view-users']])
                 </div>
 
                 <!-- Action Buttons -->

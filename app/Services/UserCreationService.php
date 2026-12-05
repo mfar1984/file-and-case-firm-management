@@ -149,7 +149,7 @@ class UserCreationService
         ]);
 
         // Assign partner role
-        $user->assignRole('Partner');
+        $user->assignRole(\App\Support\Roles::EXTERNAL_PARTNER);
 
         return [
             'user' => $user,

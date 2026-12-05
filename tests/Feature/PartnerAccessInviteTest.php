@@ -17,7 +17,7 @@ beforeEach(function () {
     $permissions = collect(['view-partners', 'create-partners', 'edit-partners'])
         ->map(fn ($name) => Permission::findOrCreate($name));
     Role::create(['name' => 'Administrator'])->givePermissionTo($permissions);
-    Role::create(['name' => 'Partner']);
+    Role::create(['name' => \App\Support\Roles::EXTERNAL_PARTNER]);
 
     $this->staff = User::factory()->create(['firm_id' => $this->firm->id]);
     $this->staff->assignRole('Administrator');

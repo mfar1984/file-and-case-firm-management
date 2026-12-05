@@ -262,37 +262,51 @@ class GeneralLedgerController extends Controller
             $openingBalances = OpeningBalance::active()->orderBy('bank_code')->get();
         }
 
+        // Money in and out for the period, counted once. Receipts, bills and vouchers
+        // are not linked to a bank account, so they cannot be split per bank: with one
+        // account they are shown on it, with several on a single separate line.
+        if ($user && $user->hasRole('Super Administrator') && ! session('current_firm_id')) {
+            $receipts = Receipt::withoutFirmScope()->whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
+            $bills = Bill::withoutFirmScope()->whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
+            $vouchers = Voucher::withoutFirmScope()->whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
+        } elseif ($user && $user->hasRole('Super Administrator')) {
+            $receipts = Receipt::forFirm(session('current_firm_id'))->whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
+            $bills = Bill::forFirm(session('current_firm_id'))->whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
+            $vouchers = Voucher::forFirm(session('current_firm_id'))->whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
+        } else {
+            $receipts = Receipt::whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
+            $bills = Bill::whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
+            $vouchers = Voucher::whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
+        }
+        $debitTransactions = (float) $receipts;                    // money in
+        $creditTransactions = (float) $bills + (float) $vouchers;  // money out
+        $netChange = $debitTransactions - $creditTransactions;
+        $singleAccount = $openingBalances->count() === 1;
+
         foreach ($openingBalances as $balance) {
-            // Calculate actual transactions for this account with firm scope
-            if ($user && $user->hasRole('Super Administrator')) {
-                if (session('current_firm_id')) {
-                    $receipts = Receipt::forFirm(session('current_firm_id'))->whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
-                    $bills = Bill::forFirm(session('current_firm_id'))->whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
-                    $vouchers = Voucher::forFirm(session('current_firm_id'))->whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
-                } else {
-                    $receipts = Receipt::withoutFirmScope()->whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
-                    $bills = Bill::withoutFirmScope()->whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
-                    $vouchers = Voucher::withoutFirmScope()->whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
-                }
-            } else {
-                $receipts = Receipt::whereBetween('receipt_date', [$fromDate, $toDate])->sum('amount_paid');
-                $bills = Bill::whereBetween('bill_date', [$fromDate, $toDate])->sum('total_amount');
-                $vouchers = Voucher::whereBetween('payment_date', [$fromDate, $toDate])->sum('total_amount');
-            }
-
-            $debitTransactions = $receipts; // Money in
-            $creditTransactions = $bills + $vouchers; // Money out
-            $netChange = $debitTransactions - $creditTransactions;
-            $closingBalance = ($balance->debit_myr - $balance->credit_myr) + $netChange;
-
+            $opening = $balance->debit_myr - $balance->credit_myr;
             $ledgerData[] = [
                 'name' => $balance->bank_name . ' (' . $balance->bank_code . ')',
                 'account_type' => 'Asset',
-                'opening_balance' => $balance->debit_myr - $balance->credit_myr,
+                'opening_balance' => $opening,
+                'debit' => $singleAccount ? $debitTransactions : 0,
+                'credit' => $singleAccount ? $creditTransactions : 0,
+                'net_change' => $singleAccount ? $netChange : 0,
+                'closing_balance' => $opening + ($singleAccount ? $netChange : 0),
+            ];
+        }
+
+        if (! $singleAccount && ($debitTransactions != 0 || $creditTransactions != 0)) {
+            $ledgerData[] = [
+                'name' => $openingBalances->isEmpty()
+                    ? 'Cash & Bank - receipts and payments'
+                    : 'Cash & Bank - receipts and payments (all bank accounts)',
+                'account_type' => 'Asset',
+                'opening_balance' => 0,
                 'debit' => $debitTransactions,
                 'credit' => $creditTransactions,
                 'net_change' => $netChange,
-                'closing_balance' => $closingBalance
+                'closing_balance' => $netChange,
             ];
         }
 

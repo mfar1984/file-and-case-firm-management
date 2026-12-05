@@ -68,7 +68,9 @@ class RoleController extends Controller
             $firm = Firm::find($role->firm_id);
         }
 
-        return view('settings.role-show', compact('role', 'roleUserCount', 'users', 'firm'));
+        $permissions = Permission::all();
+
+        return view('settings.role-show', compact('role', 'roleUserCount', 'users', 'firm', 'permissions'));
     }
 
     public function store(Request $request)

@@ -428,7 +428,16 @@ class UserController extends Controller
         $actor = auth()->user();
         $query = Role::query()->orderBy('name');
         $kept = $keepFor ? DB::table('model_has_roles')->where('model_type', $keepFor->getMorphClass())->where('model_id', $keepFor->id)->pluck('role_id')->all() : [];
-        $query->where(fn ($q) => $q->whereRaw('LOWER(name) <> ?', [mb_strtolower(ClientPortal::ROLE)])->orWhereIn('id', $kept));
+        // Not the portal role, and (for anyone but a Super Administrator) only roles whose
+        // permissions the actor holds: a manager cannot hand out Administrator. Roles the
+        // user already has stay listed so saving the form does not remove them.
+        $actorPermissions = $actor->isSuperAdmin() ? null : $actor->getAllPermissions()->pluck('name')->all();
+        $query->where(fn ($q) => $q->where(function ($q) use ($actorPermissions) {
+            $q->whereRaw('LOWER(name) <> ?', [mb_strtolower(ClientPortal::ROLE)]);
+            if ($actorPermissions !== null) {
+                $q->whereDoesntHave('permissions', fn ($p) => $p->whereNotIn('name', $actorPermissions));
+            }
+        })->orWhereIn('id', $kept));
 
         if (! $actor->isSuperAdmin()) {
             $firmId = $this->actorFirmId();

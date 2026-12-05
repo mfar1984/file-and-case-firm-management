@@ -62,6 +62,31 @@
                 <label class="block text-xs font-medium text-gray-700 mb-1">Signed by *</label>
                 <input type="text" name="signatory" required maxlength="255" value="{{ old('signatory', auth()->user()->name) }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
+            {{-- Close the file together with the letter --}}
+            @php $closedStatuses = \App\Http\Controllers\CaseLetterController::closedStatuses($case); @endphp
+            <div class="mt-3 p-3 border rounded-sm {{ $case->isClosed() ? 'bg-gray-50 border-gray-200' : 'bg-green-50 border-green-200' }}" x-data="{ close: {{ old('close_case', $case->isClosed() ? 0 : 1) ? 'true' : 'false' }} }">
+                @if($case->isClosed())
+                    <p class="text-xs text-gray-700 flex items-center"><span class="material-icons text-gray-500 text-base mr-1.5">lock</span>This case is already closed ({{ $case->closed_at->format('d M Y') }}); file kept until {{ optional($case->retention_until)->format('d M Y') ?? '-' }}.</p>
+                @elseif($closedStatuses->isEmpty())
+                    <p class="text-xs text-amber-800 flex items-start"><span class="material-icons text-amber-600 text-base mr-1.5">warning</span>No "Closed" case status exists for this firm, so the case cannot be closed from here. Add one in Settings &gt; Category &gt; Case Status.</p>
+                @else
+                    <label class="flex items-start gap-2 text-xs text-gray-800">
+                        <input type="hidden" name="close_case" value="0">
+                        <input type="checkbox" name="close_case" value="1" x-model="close" class="mt-0.5 rounded-sm border-gray-300 text-green-600">
+                        <span><strong>Close the case now</strong><br>
+                            <span class="text-gray-600">Changes the case status, sets the closed date and the file retention date (shown in the letter), and marks the workflow's closing-letter step done.</span></span>
+                    </label>
+                    <div class="mt-2 ml-6 flex items-center gap-2" x-show="close" x-cloak>
+                        <label class="text-xs text-gray-700">New status</label>
+                        <select name="closed_status_id" :disabled="!close" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            @foreach($closedStatuses as $status)
+                                <option value="{{ $status->id }}" @selected((int) old('closed_status_id') === $status->id)>{{ $status->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                @error('closed_status_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" @click="letter = null">Cancel</button>
                 <button type="submit" class="btn btn-primary">Generate PDF</button>

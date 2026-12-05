@@ -31,7 +31,7 @@ class UserSeeder extends Seeder
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
         ]);
-        $partnerUser->assignRole('Partner');
+        $partnerUser->assignRole(\App\Support\Roles::EXTERNAL_PARTNER);
 
         // Create Client User
         $clientUser = User::create([
@@ -67,7 +67,7 @@ class UserSeeder extends Seeder
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
         ]);
-        $partnerUser2->assignRole('Partner');
+        $partnerUser2->assignRole(\App\Support\Roles::EXTERNAL_PARTNER);
 
         // Create another Client User
         $clientUser2 = User::create([

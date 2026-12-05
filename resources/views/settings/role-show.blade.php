@@ -724,6 +724,8 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @include('settings.partials.role-other-permissions', ['mode' => 'show', 'role' => $role, 'matrix' => ['create-bills', 'create-cases', 'create-clients', 'create-events', 'create-invoices', 'create-partners', 'create-quotations', 'create-receipts', 'create-users', 'create-vouchers', 'delete-bills', 'delete-cases', 'delete-clients', 'delete-events', 'delete-files', 'delete-invoices', 'delete-partners', 'delete-quotations', 'delete-receipts', 'delete-users', 'delete-vouchers', 'edit-bills', 'edit-cases', 'edit-clients', 'edit-events', 'edit-invoices', 'edit-partners', 'edit-quotations', 'edit-receipts', 'edit-users', 'edit-vouchers', 'export-reports', 'manage-roles', 'manage-system-logs', 'manage-system-settings', 'upload-files', 'view-accounting', 'view-calendar', 'view-cases', 'view-clients', 'view-files', 'view-overview', 'view-partners', 'view-reports', 'view-settings', 'view-users']])
                 @else
                     <div class="text-center py-4">
                         <span class="material-icons text-gray-400 text-2xl mb-2">info</span>

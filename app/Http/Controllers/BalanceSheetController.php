@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\DB;
+
 use Illuminate\Http\Request;
 use App\Models\Receipt;
 use App\Models\Bill;
@@ -66,18 +68,18 @@ class BalanceSheetController extends Controller
         // 1. Cash and Bank Balances with firm scope
         if ($user && $user->hasRole('Super Administrator')) {
             if (session('current_firm_id')) {
-                $totalOpeningBalance = OpeningBalance::forFirm(session('current_firm_id'))->where('status', 1)->sum('debit_myr');
+                $totalOpeningBalance = OpeningBalance::forFirm(session('current_firm_id'))->where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
                 $receipts = Receipt::forFirm(session('current_firm_id'))->where('receipt_date', '<=', $asOfDate)->sum('amount_paid');
                 $bills = Bill::forFirm(session('current_firm_id'))->where('bill_date', '<=', $asOfDate)->sum('total_amount');
                 $vouchers = Voucher::forFirm(session('current_firm_id'))->where('payment_date', '<=', $asOfDate)->sum('total_amount');
             } else {
-                $totalOpeningBalance = OpeningBalance::withoutFirmScope()->where('status', 1)->sum('debit_myr');
+                $totalOpeningBalance = OpeningBalance::withoutFirmScope()->where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
                 $receipts = Receipt::withoutFirmScope()->where('receipt_date', '<=', $asOfDate)->sum('amount_paid');
                 $bills = Bill::withoutFirmScope()->where('bill_date', '<=', $asOfDate)->sum('total_amount');
                 $vouchers = Voucher::withoutFirmScope()->where('payment_date', '<=', $asOfDate)->sum('total_amount');
             }
         } else {
-            $totalOpeningBalance = OpeningBalance::where('status', 1)->sum('debit_myr');
+            $totalOpeningBalance = OpeningBalance::where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
             $receipts = Receipt::where('receipt_date', '<=', $asOfDate)->sum('amount_paid');
             $bills = Bill::where('bill_date', '<=', $asOfDate)->sum('total_amount');
             $vouchers = Voucher::where('payment_date', '<=', $asOfDate)->sum('total_amount');
@@ -164,7 +166,7 @@ class BalanceSheetController extends Controller
         $retainedEarnings = $totalRevenue - $totalExpenses;
         
         // Owner's Capital (from opening balances)
-        $ownerCapital = OpeningBalance::where('status', 1)->sum('debit_myr');
+        $ownerCapital = OpeningBalance::where('status', 1)->sum(DB::raw('debit_myr - credit_myr'));
 
         $equity[] = [
             'category' => 'Owner\'s Equity',

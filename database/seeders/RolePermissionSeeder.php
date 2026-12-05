@@ -123,8 +123,8 @@ class RolePermissionSeeder extends Seeder
                     'view-reports', 'export-reports'
                 ]
             ],
-            'Partner' => [
-                'description' => 'External partner with case access',
+            \App\Support\Roles::EXTERNAL_PARTNER => [
+                'description' => 'Peguam luar (firma rakan) yang membantu dalam kes tertentu.',
                 'permissions' => [
                     'view-dashboard', 'view-overview',
                     'view-cases', 'edit-cases',
@@ -157,11 +157,18 @@ class RolePermissionSeeder extends Seeder
             ]
         ];
 
+        // Framework roles (Pengurusan / Rakan Kongsi, Peguam, Paralegal / Kerani, Akaun)
+        $allPermissions = Permission::pluck('name')->all();
+        foreach (\App\Support\Roles::framework() as $roleName => [$description, $spec]) {
+            $roles[$roleName] = ['description' => $description, 'permissions' => \App\Support\Roles::resolve($spec, $allPermissions)];
+        }
+
         foreach ($roles as $roleName => $roleData) {
             $role = Role::firstOrCreate([
-                'name' => $roleName
+                'name' => $roleName,
+                'firm_id' => null,
             ], [
-                'description' => $roleData['description']
+                'description' => \App\Support\Roles::DESCRIPTIONS[$roleName] ?? $roleData['description']
             ]);
 
             $role->syncPermissions($roleData['permissions']);
