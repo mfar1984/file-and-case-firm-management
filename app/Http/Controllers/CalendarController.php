@@ -151,7 +151,58 @@ class CalendarController extends Controller
             ];
         });
 
-        return response()->json($calendarEvents);
+        // Pending workflow steps with a due date, as read-only all-day events
+        if (! $category || $category === 'all' || $category === 'workflow_deadline') {
+            $calendarEvents = $calendarEvents->concat($this->workflowDeadlines($start, $end));
+        }
+        if ($category === 'workflow_deadline') {
+            $calendarEvents = $calendarEvents->filter(fn ($e) => $e['category'] === 'workflow_deadline');
+        }
+
+        return response()->json($calendarEvents->values());
+    }
+
+    private function workflowDeadlines($start, $end)
+    {
+        $user = auth()->user();
+        if (! $user->can('view-cases')) {
+            return collect();
+        }
+
+        $query = \App\Models\CaseWorkflowStep::where('status', 'pending')
+            ->whereNotNull('due_date')
+            ->whereHas('workflow', fn ($q) => $q->whereNull('completed_at'))
+            ->with('workflow.case');
+        if ($start && $end) {
+            $query->whereBetween('due_date', [\Carbon\Carbon::parse($start)->toDateString(), \Carbon\Carbon::parse($end)->toDateString()]);
+        }
+
+        return $query->limit(500)->get()
+            ->filter(fn ($step) => $step->workflow?->case)
+            ->map(function ($step) {
+                $case = $step->workflow->case;
+                $overdue = $step->isOverdue();
+                $color = $overdue ? '#b91c1c' : $this->getCategoryColor('workflow_deadline');
+
+                return [
+                    'id' => 'wf-'.$step->id,
+                    'title' => ($overdue ? 'OVERDUE: ' : '').$step->title.' ('.$case->case_number.')',
+                    'start' => $step->due_date->toDateString(),
+                    'allDay' => true,
+                    'editable' => false,
+                    'category' => 'workflow_deadline',
+                    'backgroundColor' => $color,
+                    'borderColor' => $color,
+                    'textColor' => '#ffffff',
+                    'extendedProps' => [
+                        'workflow' => true,
+                        'category' => 'workflow_deadline',
+                        'case_number' => $case->case_number,
+                        'case_id' => $case->id,
+                        'case_url' => route('case.show', $case->id).'#workflow',
+                    ],
+                ];
+            })->values();
     }
 
     /**

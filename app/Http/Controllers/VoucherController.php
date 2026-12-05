@@ -9,12 +9,14 @@ use App\Models\Payee;
 use App\Models\FirmSetting;
 use App\Models\Firm;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Http\Controllers\Concerns\LinksCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class VoucherController extends Controller
 {
+    use LinksCase;
     public function index()
     {
         // Get vouchers with proper firm scope filtering
@@ -75,7 +77,9 @@ class VoucherController extends Controller
             $payees = Payee::active()->orderBy('name')->get();
         }
 
-        return view('voucher-create', compact('expenseCategories', 'payees'));
+        $cases = $this->caseOptions($this->newRecordFirmId());
+
+        return view('voucher-create', compact('expenseCategories', 'payees', 'cases'));
     }
 
     public function show($id)
@@ -169,7 +173,9 @@ class VoucherController extends Controller
             $payees = Payee::active()->orderBy('name')->get();
         }
 
-        return view('voucher-edit', compact('voucher', 'expenseCategories', 'payees'));
+        $cases = $this->caseOptions($voucher->firm_id);
+
+        return view('voucher-edit', compact('voucher', 'expenseCategories', 'payees', 'cases'));
     }
 
     public function store(Request $request)
@@ -193,9 +199,11 @@ class VoucherController extends Controller
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
+        $validated['case_id'] = $this->validatedCaseId($request, $this->newRecordFirmId());
 
         return DB::transaction(function () use ($validated) {
             $voucher = Voucher::create([
+                'case_id' => $validated['case_id'],
                 'voucher_no' => Voucher::generateVoucherNo(),
                 'payee_name' => $validated['payee_name'],
                 'payee_address' => $validated['payee_address'],
@@ -294,9 +302,11 @@ class VoucherController extends Controller
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
+        $validated['case_id'] = $this->validatedCaseId($request, $voucher->firm_id);
 
         return DB::transaction(function () use ($voucher, $validated) {
             $voucher->update([
+                'case_id' => $validated['case_id'],
                 'payee_name' => $validated['payee_name'],
                 'payee_address' => $validated['payee_address'],
                 'contact_person' => $validated['contact_person'],

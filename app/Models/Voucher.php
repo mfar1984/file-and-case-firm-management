@@ -14,6 +14,7 @@ class Voucher extends Model
     use HasFactory, LogsActivity, HasFirmScope;
 
     protected $fillable = [
+        'case_id',
         'voucher_no',
         'payee_name',
         'payee_address',
@@ -42,6 +43,11 @@ class Voucher extends Model
     public function items()
     {
         return $this->hasMany(VoucherItem::class);
+    }
+
+    public function courtCase()
+    {
+        return $this->belongsTo(CourtCase::class, 'case_id');
     }
 
     public static function generateVoucherNo(): string

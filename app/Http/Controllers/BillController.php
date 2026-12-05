@@ -8,11 +8,13 @@ use App\Models\ExpenseCategory;
 use App\Models\FirmSetting;
 use App\Models\Firm;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Http\Controllers\Concerns\LinksCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class BillController extends Controller
 {
+    use LinksCase;
     public function index()
     {
         // Get bills with proper firm scope filtering
@@ -64,7 +66,9 @@ class BillController extends Controller
             $expenseCategories = ExpenseCategory::active()->ordered()->get();
         }
 
-        return view('bill-create', compact('expenseCategories'));
+        $cases = $this->caseOptions($this->newRecordFirmId());
+
+        return view('bill-create', compact('expenseCategories', 'cases'));
     }
 
     public function show($id)
@@ -146,7 +150,9 @@ class BillController extends Controller
             $expenseCategories = ExpenseCategory::active()->ordered()->get();
         }
 
-        return view('bill-edit', compact('bill', 'expenseCategories'));
+        $cases = $this->caseOptions($bill->firm_id);
+
+        return view('bill-edit', compact('bill', 'expenseCategories', 'cases'));
     }
 
     public function store(Request $request)
@@ -170,9 +176,11 @@ class BillController extends Controller
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
+        $validated['case_id'] = $this->validatedCaseId($request, $this->newRecordFirmId());
 
         return DB::transaction(function () use ($validated) {
             $bill = Bill::create([
+                'case_id' => $validated['case_id'],
                 'bill_no' => Bill::generateBillNo(),
                 'vendor_name' => $validated['vendor_name'],
                 'vendor_address' => $validated['vendor_address'],
@@ -274,9 +282,11 @@ class BillController extends Controller
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.tax_percent' => 'nullable|numeric|min:0|max:100',
         ]);
+        $validated['case_id'] = $this->validatedCaseId($request, $bill->firm_id);
 
         return DB::transaction(function () use ($bill, $validated) {
             $bill->update([
+                'case_id' => $validated['case_id'],
                 'vendor_name' => $validated['vendor_name'],
                 'vendor_address' => $validated['vendor_address'],
                 'vendor_phone' => $validated['vendor_phone'],

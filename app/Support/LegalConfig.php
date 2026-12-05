@@ -38,6 +38,12 @@ class LegalConfig
         return config('legal.calendar_categories');
     }
 
+    /** Categories a user can choose for an event (not the virtual ones). */
+    public static function selectableCategories(): array
+    {
+        return array_filter(self::categories(), fn ($c) => empty($c['virtual']));
+    }
+
     public static function category(?string $key): array
     {
         $all = self::categories();

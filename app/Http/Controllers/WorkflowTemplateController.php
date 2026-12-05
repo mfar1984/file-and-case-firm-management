@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CaseWorkflow;
+use App\Models\PublicHoliday;
 use App\Models\SectionType;
 use App\Models\WorkflowTemplate;
 use App\Models\WorkflowTemplateStep;
 use App\Scopes\FirmScope;
+use App\Services\WorkflowService;
+use App\Services\WorkingCalendar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +23,66 @@ class WorkflowTemplateController extends Controller
     {
         $templates = WorkflowTemplate::withCount('steps')->orderBy('sort_order')->orderBy('name')->get();
         $sections = $this->sections();
+        $firmId = $this->firmId();
+        $weekend = WorkingCalendar::parseWeekend((string) (DB::table('firms')->where('id', $firmId)->value('weekend_days') ?? '0,6'));
+        $holidays = PublicHoliday::orderBy('holiday_date')->get();
 
-        return view('settings.workflow.index', compact('templates', 'sections'));
+        return view('settings.workflow.index', compact('templates', 'sections', 'weekend', 'holidays', 'firmId'));
+    }
+
+    /** Weekend days for SLA deadlines. */
+    public function updateWeekend(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['weekend' => ['nullable', 'array'], 'weekend.*' => ['integer', 'between:0,6']]);
+        $days = array_values(array_unique(array_map('intval', $data['weekend'] ?? [])));
+        abort_if(count($days) >= 7, 422, 'At least one working day is needed.');
+        $firmId = $this->firmId() ?? abort(422, 'Select a firm first.');
+
+        DB::table('firms')->where('id', $firmId)->update(['weekend_days' => implode(',', $days)]);
+        $this->recalculateOpenWorkflows($firmId);
+
+        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Weekend days saved. Open deadlines were recalculated.');
+    }
+
+    public function storeHoliday(Request $request): RedirectResponse
+    {
+        $firmId = $this->firmId() ?? abort(422, 'Select a firm first.');
+        $data = $request->validate([
+            'holiday_date' => ['required', 'date', Rule::unique('public_holidays')->where('firm_id', $firmId)],
+            'name' => ['required', 'string', 'max:255'],
+        ], ['holiday_date.unique' => 'There is already a holiday on that date.']);
+
+        PublicHoliday::create($data + ['firm_id' => $firmId]);
+        $this->recalculateOpenWorkflows($firmId);
+
+        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Public holiday added. Open deadlines were recalculated.');
+    }
+
+    public function destroyHoliday(PublicHoliday $holiday): RedirectResponse
+    {
+        $firmId = $holiday->firm_id;
+        $holiday->delete();
+        $this->recalculateOpenWorkflows($firmId);
+
+        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Public holiday removed. Open deadlines were recalculated.');
+    }
+
+    private function recalculateOpenWorkflows(int $firmId): void
+    {
+        WorkingCalendar::forget($firmId);
+        $service = app(WorkflowService::class);
+        CaseWorkflow::withoutGlobalScope(FirmScope::class)
+            ->where('firm_id', $firmId)
+            ->whereNull('completed_at')
+            ->get()
+            ->each(fn ($wf) => $service->recalculate($wf));
+    }
+
+    private function firmId(): ?int
+    {
+        $id = session('current_firm_id') ?? auth()->user()->firm_id;
+
+        return $id ? (int) $id : null;
     }
 
     public function store(Request $request): RedirectResponse
@@ -153,6 +215,7 @@ class WorkflowTemplateController extends Controller
             ],
         ]);
         $data['is_optional'] = $request->boolean('is_optional');
+        $data['sla_working_days'] = $request->boolean('sla_working_days');
         if (! isset($data['sla_days'])) {
             $data['sla_days'] = null;
             $data['sla_base_step_id'] = null;

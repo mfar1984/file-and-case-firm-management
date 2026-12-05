@@ -311,6 +311,21 @@ class CourtCase extends Model
         return $this->hasMany(TaxInvoice::class, 'case_id');
     }
     
+    public function originalDocuments()
+    {
+        return $this->hasMany(CaseOriginalDocument::class, 'case_id');
+    }
+
+    public function vouchers()
+    {
+        return $this->hasMany(Voucher::class, 'case_id');
+    }
+
+    public function bills()
+    {
+        return $this->hasMany(Bill::class, 'case_id');
+    }
+
     public function receipts()
     {
         return $this->hasMany(Receipt::class, 'case_id');

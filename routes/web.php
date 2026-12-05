@@ -112,6 +112,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/case/{id}/workflow/steps/{step}/reopen', 'reopen')->name('case.workflow.steps.reopen');
         Route::put('/case/{id}/workflow/steps/{step}', 'updateStep')->name('case.workflow.steps.update');
     });
+    Route::middleware('permission:edit-cases')->controller(\App\Http\Controllers\CaseLetterController::class)->group(function () {
+        Route::post('/case/{id}/letters/engagement', 'engagement')->name('case.letters.engagement');
+        Route::post('/case/{id}/letters/closing', 'closing')->name('case.letters.closing');
+    });
+    Route::middleware('permission:edit-cases')->controller(\App\Http\Controllers\CaseOriginalDocumentController::class)->group(function () {
+        Route::post('/case/{id}/original-documents', 'store')->name('case.originals.store');
+        Route::post('/case/{id}/original-documents/acknowledgement', 'acknowledgement')->name('case.originals.acknowledgement');
+        Route::put('/case/{id}/original-documents/{doc}/return', 'markReturned')->name('case.originals.return');
+        Route::delete('/case/{id}/original-documents/{doc}', 'destroy')->name('case.originals.destroy');
+    });
     Route::delete('/case/{id}', [CaseController::class, 'destroy'])->middleware('permission:delete-cases')->name('case.destroy');
 
     // Clients
@@ -122,6 +132,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/client/{id}/edit', [ClientController::class, 'edit'])->middleware('permission:edit-clients')->name('client.edit');
     Route::put('/client/{id}', [ClientController::class, 'update'])->middleware('permission:edit-clients')->name('client.update');
     Route::post('/client/{id}/toggle-ban', [ClientController::class, 'toggleBan'])->middleware('permission:edit-clients')->name('client.toggle-ban');
+    Route::put('/client/{id}/kyc', [\App\Http\Controllers\ClientKycController::class, 'update'])->middleware('permission:edit-clients')->name('client.kyc.update');
+    Route::post('/client/{id}/kyc/documents', [\App\Http\Controllers\ClientKycController::class, 'storeDocument'])->middleware('permission:edit-clients')->name('client.kyc.documents.store');
+    Route::get('/client/{id}/kyc/documents/{doc}', [\App\Http\Controllers\ClientKycController::class, 'downloadDocument'])->middleware('permission:view-clients')->name('client.kyc.documents.download');
+    Route::delete('/client/{id}/kyc/documents/{doc}', [\App\Http\Controllers\ClientKycController::class, 'destroyDocument'])->middleware('permission:edit-clients')->name('client.kyc.documents.destroy');
     Route::delete('/client/{id}', [ClientController::class, 'destroy'])->middleware('permission:delete-clients')->name('client.destroy');
 
     // Partners
@@ -190,6 +204,12 @@ Route::middleware('auth')->group(function () {
     Route::patch('/voucher/{id}/status', [VoucherController::class, 'updateStatus'])->middleware('permission:edit-vouchers')->name('voucher.updateStatus');
     Route::delete('/voucher/{id}', [VoucherController::class, 'destroy'])->middleware('permission:delete-vouchers')->name('voucher.destroy');
 
+    // Client (trust) account ledger
+    Route::get('/client-account', [\App\Http\Controllers\ClientAccountController::class, 'index'])->middleware('permission:view-accounting')->name('client-account.index');
+    Route::get('/client-account/case/{id}', [\App\Http\Controllers\ClientAccountController::class, 'ledger'])->middleware('permission:view-accounting')->name('client-account.ledger');
+    Route::post('/client-account/case/{id}', [\App\Http\Controllers\ClientAccountController::class, 'store'])->middleware('permission:create-receipts')->name('client-account.store');
+    Route::post('/client-account/case/{id}/transactions/{txn}/void', [\App\Http\Controllers\ClientAccountController::class, 'void'])->middleware('permission:delete-receipts')->name('client-account.void');
+
     Route::get('/bill', [BillController::class, 'index'])->middleware('permission:view-accounting')->name('bill.index');
     Route::get('/bill/create', [BillController::class, 'create'])->middleware('permission:create-bills')->name('bill.create');
     Route::post('/bill', [BillController::class, 'store'])->middleware('permission:create-bills')->name('bill.store');
@@ -221,6 +241,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/file-management/download/{id}', [FileManagementController::class, 'download'])->middleware('permission:download-files')->name('file-management.download');
     Route::get('/file-management/view/{hash}', [FileManagementController::class, 'view'])->middleware('permission:view-files')->name('file-management.view');
     Route::patch('/file-management/{id}/status', [FileManagementController::class, 'updateStatus'])->middleware('permission:checkout-files')->name('file-management.update-status');
+    Route::post('/file-management/{id}/version', [FileManagementController::class, 'uploadVersion'])->middleware('permission:upload-files')->name('file-management.version');
+    Route::get('/file-management/{id}/versions', [FileManagementController::class, 'versions'])->middleware('permission:view-files')->name('file-management.versions');
     Route::delete('/file-management/{id}', [FileManagementController::class, 'destroy'])->middleware('permission:delete-files')->name('file-management.destroy');
     Route::get('/file-management/cases', [FileManagementController::class, 'getCases'])->middleware('permission:view-files')->name('file-management.cases');
     Route::get('/file-management/stats', [FileManagementController::class, 'getStats'])->middleware('permission:view-files')->name('file-management.stats');
@@ -304,6 +326,9 @@ Route::middleware('auth')->group(function () {
     // Reference data (categories, statuses, file types, agencies, ...)
     Route::middleware('permission:manage-firm-settings')->controller(\App\Http\Controllers\WorkflowTemplateController::class)->group(function () {
         Route::get('/settings/workflow', 'index')->name('settings.workflow.index');
+        Route::put('/settings/workflow-calendar/weekend', 'updateWeekend')->name('settings.workflow.weekend');
+        Route::post('/settings/workflow-calendar/holidays', 'storeHoliday')->name('settings.workflow.holidays.store');
+        Route::delete('/settings/workflow-calendar/holidays/{holiday}', 'destroyHoliday')->name('settings.workflow.holidays.destroy');
         Route::post('/settings/workflow', 'store')->name('settings.workflow.store');
         Route::get('/settings/workflow/{template}', 'show')->name('settings.workflow.show');
         Route::put('/settings/workflow/{template}', 'update')->name('settings.workflow.update');

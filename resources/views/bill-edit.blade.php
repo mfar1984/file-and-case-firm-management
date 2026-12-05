@@ -160,6 +160,8 @@ input[type='number'] {
                         @enderror
                     </div>
 
+                    @include('partials.case-select', ['selected' => $bill->case_id])
+
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Remark</label>
                         <textarea name="remark" rows="3"

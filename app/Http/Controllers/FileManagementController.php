@@ -44,7 +44,7 @@ class FileManagementController extends Controller
             $query->byStatus($request->status);
         }
 
-        $files = $query->with('fileType')->orderBy('created_at', 'desc')->get();
+        $files = $query->latestVersions()->with('fileType')->orderBy('created_at', 'desc')->get();
 
         // Get available cases for dropdown with firm scope
         if ($user->hasRole('Super Administrator')) {
@@ -251,6 +251,79 @@ class FileManagementController extends Controller
     /**
      * Delete a file
      */
+    /**
+     * Upload a new version of a document. Earlier versions are kept and stay downloadable.
+     */
+    public function uploadVersion(Request $request, $id)
+    {
+        $current = CaseFile::findOrFail($id);
+        $request->validate([
+            'file' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|max:10240',
+            'version_note' => 'nullable|string|max:255',
+        ]);
+
+        $upload = $request->file('file');
+        $path = $upload->store('case-files', CaseFile::DISK);
+
+        $newFile = \DB::transaction(function () use ($current, $upload, $path, $request) {
+            $group = $current->versions()->lockForUpdate()->get();
+            $next = (int) $group->max('version') + 1;
+            CaseFile::withoutGlobalScope(\App\Scopes\FirmScope::class)
+                ->where('firm_id', $current->firm_id)
+                ->where('document_group', $current->document_group)
+                ->update(['is_latest' => false]);
+
+            return CaseFile::create([
+                'case_ref' => $current->case_ref,
+                'file_name' => $upload->getClientOriginalName(),
+                'file_path' => $path,
+                'category_id' => $current->category_id,
+                'file_size' => $upload->getSize(),
+                'mime_type' => $upload->getMimeType(),
+                'description' => $current->description,
+                'status' => 'IN',
+                'rack_location' => $current->rack_location,
+                'firm_id' => $current->firm_id,
+                'document_group' => $current->document_group,
+                'version' => $next,
+                'is_latest' => true,
+                'version_note' => $request->input('version_note'),
+            ]);
+        });
+
+        activity()
+            ->performedOn($newFile)
+            ->causedBy(auth()->user())
+            ->withProperties(['ip' => request()->ip(), 'case_ref' => $newFile->case_ref, 'version' => $newFile->version])
+            ->log("Version {$newFile->version} of {$newFile->file_name} uploaded for case {$newFile->case_ref}");
+
+        return back()->with('success', "Version {$newFile->version} uploaded. Earlier versions are kept in the history.");
+    }
+
+    /**
+     * Version history of a document (JSON for the history popup).
+     */
+    public function versions($id)
+    {
+        $file = CaseFile::findOrFail($id);
+        $canDownload = auth()->user()->can('download-files');
+        $timezone = optional(\App\Models\SystemSetting::getSystemSettings())->time_zone ?: 'Asia/Kuala_Lumpur';
+
+        return response()->json([
+            'versions' => $file->versions()->with('uploader:id,name')->get()->map(fn (CaseFile $v) => [
+                'id' => $v->id,
+                'version' => $v->version,
+                'is_latest' => $v->is_latest,
+                'file_name' => $v->file_name,
+                'size' => $v->formatted_size,
+                'note' => $v->version_note,
+                'uploaded_by' => $v->uploader->name ?? null,
+                'uploaded_at' => $v->created_at?->copy()->setTimezone($timezone)->format('d/m/Y H:i'),
+                'download_url' => $canDownload ? route('file-management.download', $v->id) : null,
+            ]),
+        ]);
+    }
+
     public function destroy($id)
     {
         $file = CaseFile::findOrFail($id);

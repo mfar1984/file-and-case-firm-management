@@ -140,7 +140,7 @@
                                 'title' => $step->title,
                                 'notes' => $step->notes,
                                 'due_date' => $step->due_date_manual ? $step->due_date?->toDateString() : '',
-                                'sla' => $step->sla_days ? $step->sla_days.' days after '.($base->title ?? 'workflow start') : null,
+                                'sla' => $step->sla_days ? $step->sla_days.($step->sla_working_days ? ' working days' : ' days').' after '.($base->title ?? 'workflow start') : null,
                                 'complete_url' => route('case.workflow.steps.complete', [$case->id, $step->id]),
                                 'update_url' => route('case.workflow.steps.update', [$case->id, $step->id]),
                             ];
@@ -179,7 +179,7 @@
                                             @if($step->due_date_manual)<span class="text-gray-400">· set manually</span>@endif
                                         </div>
                                     @elseif($step->sla_days && $base)
-                                        <div class="text-[11px] text-gray-500">{{ $step->sla_days }} days after<br><span class="text-gray-700">{{ \Illuminate\Support\Str::limit($base->title, 40) }}</span></div>
+                                        <div class="text-[11px] text-gray-500">{{ $step->sla_days }} {{ $step->sla_working_days ? 'working days' : 'days' }} after<br><span class="text-gray-700">{{ \Illuminate\Support\Str::limit($base->title, 40) }}</span></div>
                                     @endif
                                 @elseif($step->due_date)
                                     <div class="text-[11px] text-gray-400">Due {{ $fmt($step->due_date) }}</div>

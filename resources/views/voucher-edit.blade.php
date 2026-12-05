@@ -140,6 +140,8 @@ input[type='number'] {
                         </div>
                     </div>
 
+                    @include('partials.case-select', ['selected' => $voucher->case_id])
+
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Remark</label>
                         <textarea name="remark" rows="3"

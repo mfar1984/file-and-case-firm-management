@@ -228,6 +228,8 @@
                 </div>
             </div>
 
+            @include('partials.client-kyc')
+
             <!-- Financial Information -->
             <div class="bg-gray-50 p-4 rounded-sm mb-6">
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white -mx-4 -mt-4">

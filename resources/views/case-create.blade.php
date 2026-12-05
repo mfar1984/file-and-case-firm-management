@@ -80,6 +80,7 @@
                 },
                 // Conflict check
                 conflicts: null,
+                kycWarnings: [],
                 conflictLoading: false,
                 conflictTimer: null,
                 init() {
@@ -104,7 +105,9 @@
                             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
                             body: JSON.stringify({ parties, exclude_case_id: @js($case->id ?? null) }),
                         });
-                        this.conflicts = res.ok ? (await res.json()).matches : null;
+                        const body = res.ok ? await res.json() : null;
+                        this.conflicts = body ? body.matches : null;
+                        this.kycWarnings = body ? (body.kyc || []) : [];
                     } catch (e) {
                         this.conflicts = null;
                     } finally {
@@ -657,6 +660,24 @@
                                 </ul>
                             </div>
                         </template>
+                    </div>
+
+                    <!-- KYC / AMLA warnings for parties who are firm clients -->
+                    <div class="mb-4" x-show="!conflictLoading && kycWarnings.length" x-cloak>
+                        <div class="p-3 bg-amber-50 border border-amber-200 rounded-sm text-xs">
+                            <div class="flex items-center font-semibold mb-2 text-amber-800">
+                                <span class="material-icons mr-2">badge</span>KYC / AMLA - check client due diligence before accepting money
+                            </div>
+                            <ul class="space-y-1">
+                                <template x-for="(k, i) in kycWarnings" :key="i">
+                                    <li class="flex items-start">
+                                        <span class="material-icons mr-1.5 mt-0.5" :class="k.blocking ? 'text-amber-600' : 'text-red-600'" x-text="k.blocking ? 'pending' : 'flag'"></span>
+                                        <span class="text-gray-800"><strong x-text="k.party"></strong>: <span x-text="k.message"></span>
+                                            <a :href="k.url" target="_blank" class="text-blue-600 hover:underline ml-1">Open client KYC</a></span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
                     </div>
 
                     <!-- Plaintiff Selection Dropdown -->

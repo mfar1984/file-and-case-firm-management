@@ -85,6 +85,8 @@
                             <td class="py-1 px-4 text-[11px]">{{ Str::limit($client->address_current, 40) }}</td>
                             <td class="py-1 px-4 text-[11px]">
                                 <span class="inline-block {{ $client->status_badge_color }} px-1.5 py-0.5 rounded-full text-[10px]">{{ $client->is_banned ? 'Banned' : 'Active' }}</span>
+                                @php $kycBadge = $client->kycBadge(); @endphp
+                                <span class="inline-block {{ $kycBadge['class'] }} px-1.5 py-0.5 rounded-full text-[10px] ml-1" title="{{ $client->risk_rating ? ucfirst($client->risk_rating) . ' risk' : '' }}">{{ $kycBadge['label'] }}{{ $client->is_pep ? ' · PEP' : '' }}</span>
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">

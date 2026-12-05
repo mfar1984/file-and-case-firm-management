@@ -30,6 +30,7 @@ class ConflictCheckController extends Controller
 
         $matches = [];
         $seen = [];
+        $kyc = [];
 
         foreach ($data['parties'] as $party) {
             $ic = self::normalizeId($party['ic'] ?? '');
@@ -75,6 +76,31 @@ class ConflictCheckController extends Controller
                 ];
             }
 
+            // KYC: a party who is a client of the firm without current due diligence
+            $kycClient = Client::where(function ($q) use ($ic, $name) {
+                if ($ic !== '') {
+                    $q->orWhereRaw("REPLACE(REPLACE(REPLACE(UPPER(ic_passport), '-', ''), ' ', ''), '/', '') = ?", [$ic]);
+                }
+                if (mb_strlen($name) >= 3) {
+                    $q->orWhereRaw('UPPER(TRIM(name)) = ?', [$name]);
+                }
+            })->first();
+            if ($kycClient && ! isset($seen[$label.'|kyc']) && (! $kycClient->kycIsCurrent() || $kycClient->is_pep || $kycClient->risk_rating === 'high')) {
+                $seen[$label.'|kyc'] = true;
+                $badge = $kycClient->kycBadge();
+                $flags = array_filter([
+                    $kycClient->kycIsCurrent() ? null : $badge['label'],
+                    $kycClient->is_pep ? 'PEP' : null,
+                    $kycClient->risk_rating === 'high' ? 'high risk' : null,
+                ]);
+                $kyc[] = [
+                    'party' => $label,
+                    'message' => implode(', ', $flags) . " ({$kycClient->client_code})",
+                    'blocking' => ! $kycClient->kycIsCurrent(),
+                    'url' => route('client.show', $kycClient->id) . '#kyc',
+                ];
+            }
+
             // Client records registered for the other side
             $otherType = $party['side'] === 'applicant' ? 'respondent' : 'applicant';
             $clients = Client::where('party_type', $otherType)
@@ -107,7 +133,7 @@ class ConflictCheckController extends Controller
         // Conflicts first
         usort($matches, fn ($a, $b) => ($a['level'] === 'conflict' ? 0 : 1) <=> ($b['level'] === 'conflict' ? 0 : 1));
 
-        return response()->json(['matches' => $matches]);
+        return response()->json(['matches' => $matches, 'kyc' => $kyc]);
     }
 
     public static function normalizeId(string $value): string

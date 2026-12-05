@@ -75,5 +75,7 @@ return [
         'payment' => ['name' => 'Payment', 'color' => '#7c3aed', 'icon' => 'payment'],
         'settlement' => ['name' => 'Settlement', 'color' => '#059669', 'icon' => 'handshake'],
         'other' => ['name' => 'Other', 'color' => '#6b7280', 'icon' => 'event'],
+        // Shown in the calendar from workflow steps; not a category users pick
+        'workflow_deadline' => ['name' => 'Workflow Deadline', 'color' => '#ea580c', 'icon' => 'checklist', 'virtual' => true],
     ],
 ];

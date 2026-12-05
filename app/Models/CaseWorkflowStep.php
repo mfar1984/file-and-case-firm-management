@@ -12,13 +12,14 @@ class CaseWorkflowStep extends Model
     use LogsActivity;
 
     protected $fillable = [
-        'case_workflow_id', 'firm_id', 'stage', 'title', 'description', 'sla_days', 'sla_base_step_id',
+        'case_workflow_id', 'firm_id', 'stage', 'title', 'description', 'sla_days', 'sla_working_days', 'sla_base_step_id',
         'is_optional', 'sort_order', 'status', 'due_date', 'due_date_manual', 'completed_at', 'completed_by',
         'notes', 'reminded_at', 'overdue_notified_at',
     ];
 
     protected $casts = [
         'is_optional' => 'boolean',
+        'sla_working_days' => 'boolean',
         'due_date_manual' => 'boolean',
         'sla_days' => 'integer',
         'due_date' => 'date',

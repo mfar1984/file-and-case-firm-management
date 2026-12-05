@@ -14,6 +14,7 @@ class Bill extends Model
     use HasFactory, LogsActivity, HasFirmScope;
 
     protected $fillable = [
+        'case_id',
         'bill_no',
         'vendor_name',
         'vendor_address',
@@ -47,6 +48,11 @@ class Bill extends Model
     public function items()
     {
         return $this->hasMany(BillItem::class);
+    }
+
+    public function courtCase()
+    {
+        return $this->belongsTo(CourtCase::class, 'case_id');
     }
 
     public static function generateBillNo(): string

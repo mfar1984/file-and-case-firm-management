@@ -126,6 +126,7 @@
                                         <div class="flex items-center">
                                             <span class="material-icons {{ $file->file_icon_color }} text-sm mr-2">{{ $file->file_icon }}</span>
                                             {{ $file->file_name }}
+                                            @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
                                         </div>
                                     </td>
                                     <td class="py-1 px-4 text-[11px]">{{ $file->case_ref }}</td>
@@ -149,6 +150,14 @@
                                             <a href="{{ route('file-management.download', $file->id) }}" class="p-0.5 text-blue-600 hover:text-blue-700" title="Download">
                                                 <span class="material-icons text-base">download</span>
                                             </a>
+                                            <button type="button" x-data @click="$dispatch('file-versions', { mode: 'history', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-0.5 text-indigo-600 hover:text-indigo-700" title="Version history">
+                                                <span class="material-icons text-base">history</span>
+                                            </button>
+                                            @can('upload-files')
+                                                <button type="button" x-data @click="$dispatch('file-versions', { mode: 'upload', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-0.5 text-amber-600 hover:text-amber-700" title="Upload new version">
+                                                    <span class="material-icons text-base">upload_file</span>
+                                                </button>
+                                            @endcan
                                             <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-0.5 text-purple-600 hover:text-purple-700" title="Change Status">
                                                 <span class="material-icons text-base">swap_horiz</span>
                                             </button>
@@ -248,6 +257,7 @@
                                 <span class="material-icons {{ $file->file_icon_color }} text-lg">{{ $file->file_icon }}</span>
                                 <div>
                                     <span class="text-sm font-medium text-gray-800">{{ $file->file_name }}</span>
+                                    @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
                                     <div class="flex items-center space-x-2 mt-1">
                                         <span class="inline-block {{ $file->file_type_badge_color }} px-2 py-1 rounded-full text-xs">
                                             {{ $file->fileType ? $file->fileType->description : 'Unknown' }}
@@ -526,6 +536,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initializePagination();
 });
 </script>
+
+@include('partials.file-versions-modal')
 
 <!-- File Management Modal -->
 <div x-data="{

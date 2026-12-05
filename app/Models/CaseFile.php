@@ -28,12 +28,61 @@ class CaseFile extends Model
         'actual_return',
         'rack_location',
         'firm_id',
+        'document_group',
+        'version',
+        'is_latest',
+        'version_note',
+        'uploaded_by',
     ];
 
     protected $casts = [
         'expected_return' => 'date',
         'actual_return' => 'date',
+        'version' => 'integer',
+        'is_latest' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // Each new file starts its own version group unless it is added as a new version.
+        static::creating(function (CaseFile $file) {
+            $file->document_group = $file->document_group ?: (string) \Illuminate\Support\Str::uuid();
+            $file->version = $file->version ?: 1;
+            $file->is_latest = $file->is_latest ?? true;
+            $file->uploaded_by = $file->uploaded_by ?: auth()->id();
+        });
+
+        // Deleting the latest version makes the previous one current again.
+        static::deleted(function (CaseFile $file) {
+            if ($file->is_latest && $file->document_group) {
+                $previous = static::withoutGlobalScope(\App\Scopes\FirmScope::class)
+                    ->where('document_group', $file->document_group)
+                    ->orderByDesc('version')
+                    ->first();
+                $previous?->forceFill(['is_latest' => true])->saveQuietly();
+            }
+        });
+    }
+
+    /** Only the current version of each document. */
+    public function scopeLatestVersions($query)
+    {
+        return $query->where('is_latest', true);
+    }
+
+    /** All versions of this document, newest first. */
+    public function versions()
+    {
+        return static::withoutGlobalScope(\App\Scopes\FirmScope::class)
+            ->where('firm_id', $this->firm_id)
+            ->where('document_group', $this->document_group)
+            ->orderByDesc('version');
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
 
     /**
      * Get the formatted file size

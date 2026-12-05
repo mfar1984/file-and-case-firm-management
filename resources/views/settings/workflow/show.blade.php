@@ -15,6 +15,7 @@
         'sla_days' => $s->sla_days,
         'sla_base_step_id' => $s->sla_base_step_id,
         'is_optional' => $s->is_optional,
+        'sla_working_days' => $s->sla_working_days,
         'url' => route('settings.workflow.steps.update', [$template, $s]),
     ];
 @endphp
@@ -81,7 +82,7 @@
                                 </td>
                                 <td class="py-2 px-3 text-xs text-gray-700">
                                     @if($s->sla_days !== null)
-                                        <span class="font-medium">{{ $s->sla_days }} days</span>
+                                        <span class="font-medium">{{ $s->sla_days }} {{ $s->sla_working_days ? 'working days' : 'days' }}</span>
                                         <div class="text-[11px] text-gray-500">after {{ $s->baseStep->title ?? 'workflow start' }}</div>
                                     @else
                                         <span class="text-gray-400">-</span>
@@ -154,7 +155,11 @@
                         </select>
                     </div>
                 </div>
-                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA days. Leave SLA empty for steps without a deadline.</p>
+                <label class="inline-flex items-center text-xs text-gray-700">
+                    <input type="checkbox" name="sla_working_days" value="1" :checked="step.sla_working_days" class="rounded-sm border-gray-300 text-blue-600 mr-2">
+                    Count working days only (skip weekends and public holidays)
+                </label>
+                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA days. A due date on a weekend or public holiday moves to the next working day. Leave SLA empty for steps without a deadline.</p>
                 <label class="inline-flex items-center text-xs text-gray-700">
                     <input type="checkbox" name="is_optional" value="1" :checked="step.is_optional" class="rounded-sm border-gray-300 text-blue-600 mr-2">
                     Optional (only applies to some cases)

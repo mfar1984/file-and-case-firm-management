@@ -1,7 +1,7 @@
 @php
     use App\Helpers\PermissionHelper;
     $caseActive = request()->routeIs('case.index') || request()->routeIs('case.archive') || request()->routeIs('client.index') || request()->routeIs('partner.index');
-    $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index');
+    $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index') || request()->routeIs('client-account.*');
     $gLedgerActive = request()->routeIs('general-ledger.index') || request()->routeIs('detail-transaction.index') || request()->routeIs('journal-report.index') || request()->routeIs('balance-sheet.index') || request()->routeIs('profit-loss.index') || request()->routeIs('trial-balance.index');
     $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.workflow.*') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*');
 @endphp
@@ -130,6 +130,10 @@
         <a href="{{ route('bill.index') }}" class="sidebar-submenu-item {{ request()->routeIs('bill.index') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">description</span>
             <span class="text-xs">Bill</span>
+        </a>
+        <a href="{{ route('client-account.index') }}" class="sidebar-submenu-item {{ request()->routeIs('client-account.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">account_balance_wallet</span>
+            <span class="text-xs">Client Account</span>
         </a>
     </div>
     @endif

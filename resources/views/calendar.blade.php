@@ -46,6 +46,9 @@
                                 <a href="javascript:void(0)" @click="filterEvents('mediation'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
                                     <span class="material-icons text-xs mr-2 text-red-600">handshake</span> Mediation
                                 </a>
+                                <a href="javascript:void(0)" @click="filterEvents('workflow_deadline'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
+                                    <span class="material-icons text-xs mr-2 text-orange-600">checklist</span> Workflow Deadlines
+                                </a>
                                 <a href="javascript:void(0)" @click="filterEvents('consultation'); open = false" class="flex items-center px-3 py-2 text-xs hover:bg-gray-100">
                                     <span class="material-icons text-xs mr-2 text-blue-600">people</span> Consultations
                                 </a>
@@ -236,7 +239,7 @@
                             <select id="eventCategory" name="category" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">Select Category</option>
-                                @foreach(\App\Support\LegalConfig::categories() as $catKey => $cat)
+                                @foreach(\App\Support\LegalConfig::selectableCategories() as $catKey => $cat)
                                     <option value="{{ $catKey }}">{{ $cat['name'] }}</option>
                                 @endforeach
                             </select>
@@ -364,7 +367,7 @@
                             <select id="editEventCategory" name="category" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="">Select Category</option>
-                                @foreach(\App\Support\LegalConfig::categories() as $catKey => $cat)
+                                @foreach(\App\Support\LegalConfig::selectableCategories() as $catKey => $cat)
                                     <option value="{{ $catKey }}">{{ $cat['name'] }}</option>
                                 @endforeach
                             </select>
@@ -681,6 +684,12 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         },
         eventClick: function(info) {
+            // Workflow deadlines open the case checklist
+            if (info.event.extendedProps && info.event.extendedProps.workflow) {
+                info.jsEvent.preventDefault();
+                window.location.href = info.event.extendedProps.case_url;
+                return;
+            }
             // Handle event click - show detailed modal
             showEventDetailModal(info.event);
         },

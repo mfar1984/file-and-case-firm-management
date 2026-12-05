@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\DB;
  *
  * A step's due date is its base date + sla_days, where the base date is the
  * workflow start date, or the completion date of the step it depends on
- * (no due date until that step is done). Due dates set by hand are kept.
+ * (no due date until that step is done). Steps can count working days only,
+ * and a due date on a weekend or public holiday moves to the next working
+ * day. Due dates set by hand are kept.
  */
 class WorkflowService
 {
@@ -40,6 +42,7 @@ class WorkflowService
                     'title' => $tStep->title,
                     'description' => $tStep->description,
                     'sla_days' => $tStep->sla_days,
+                    'sla_working_days' => (bool) $tStep->sla_working_days,
                     'is_optional' => $tStep->is_optional,
                     'sort_order' => ($i + 1) * 10,
                 ]);
@@ -64,6 +67,7 @@ class WorkflowService
     public function recalculate(CaseWorkflow $workflow): void
     {
         $steps = $workflow->steps()->get()->keyBy('id');
+        $calendar = WorkingCalendar::forFirm($workflow->firm_id);
 
         foreach ($steps as $step) {
             if ($step->status !== 'pending' || $step->due_date_manual) {
@@ -78,7 +82,13 @@ class WorkflowService
                 } elseif (($baseStep = $steps->get($step->sla_base_step_id)) && $baseStep->status === 'done') {
                     $base = $baseStep->completed_at;
                 }
-                $due = $base ? Carbon::parse($base)->addDays($step->sla_days)->toDateString() : null;
+                if ($base) {
+                    $date = $step->sla_working_days
+                        ? $calendar->addWorkingDays(Carbon::parse($base), $step->sla_days)
+                        : Carbon::parse($base)->addDays($step->sla_days);
+                    // A deadline on a weekend or holiday moves to the next working day (ROC O.3 r.4)
+                    $due = $calendar->rollForward($date)->toDateString();
+                }
             }
 
             if ($step->due_date?->toDateString() !== $due) {

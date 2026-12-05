@@ -44,7 +44,45 @@ class Client extends Model
     protected $casts = [
         'is_banned' => 'boolean',
         'salary' => 'decimal:2',
+        'kyc_verified_at' => 'date',
+        'kyc_review_date' => 'date',
+        'is_pep' => 'boolean',
     ];
+
+    /** Months until the next KYC review, by risk rating (AMLA risk-based approach). */
+    public const KYC_REVIEW_MONTHS = ['low' => 36, 'medium' => 24, 'high' => 12];
+
+    public function kycDocuments()
+    {
+        return $this->hasMany(ClientDocument::class)->latest();
+    }
+
+    /** verified | review_due | pending | rejected */
+    public function kycState(): string
+    {
+        $status = $this->kyc_status ?: 'pending';
+        if ($status === 'verified' && $this->kyc_review_date && $this->kyc_review_date->lt(today())) {
+            return 'review_due';
+        }
+
+        return $status;
+    }
+
+    public function kycIsCurrent(): bool
+    {
+        return $this->kycState() === 'verified';
+    }
+
+    /** @return array{label: string, class: string, icon: string} */
+    public function kycBadge(): array
+    {
+        return match ($this->kycState()) {
+            'verified' => ['label' => 'KYC verified', 'class' => 'bg-green-100 text-green-800', 'icon' => 'verified_user'],
+            'review_due' => ['label' => 'KYC review due', 'class' => 'bg-amber-100 text-amber-800', 'icon' => 'update'],
+            'rejected' => ['label' => 'KYC rejected', 'class' => 'bg-red-100 text-red-800', 'icon' => 'gpp_bad'],
+            default => ['label' => 'KYC pending', 'class' => 'bg-gray-100 text-gray-700', 'icon' => 'pending'],
+        };
+    }
 
     protected static function boot()
     {

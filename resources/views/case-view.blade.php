@@ -112,6 +112,21 @@
                             <label class="block text-xs font-medium text-gray-700 mb-1">Our Client's Role</label>
                             <p class="text-[11px] text-gray-900">{{ $case->client_role ?: 'Not set' }}</p>
                         </div>
+                        @php
+                            $kycParty = app(\App\Services\CaseDocumentService::class)->clientParty($case);
+                            $kycClient = $kycParty && $kycParty->ic_passport
+                                ? \App\Models\Client::forFirm($case->firm_id)->where('ic_passport', $kycParty->ic_passport)->first()
+                                : null;
+                        @endphp
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Client KYC</label>
+                            @if($kycClient)
+                                @php $kb = $kycClient->kycBadge(); @endphp
+                                <a href="{{ route('client.show', $kycClient->id) }}#kyc" class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium {{ $kb['class'] }}" style="border-radius: 2px"><span class="material-icons text-[13px] mr-1">{{ $kb['icon'] }}</span>{{ $kb['label'] }}{{ $kycClient->is_pep ? ' · PEP' : '' }}{{ $kycClient->risk_rating ? ' · ' . ucfirst($kycClient->risk_rating) . ' risk' : '' }}</a>
+                            @else
+                                <p class="text-[11px] text-gray-500">{{ $kycParty ? 'Client party not linked to a client record' : 'No parties yet' }}</p>
+                            @endif
+                        </div>
                         @if($case->closed_at)
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Closed On</label>
@@ -487,6 +502,10 @@
                             </div>
                         </div>
                     </div>
+
+                    @include('partials.case-disbursements')
+
+                    @include('partials.case-client-account')
                 </div>
             </div>
 
@@ -588,28 +607,41 @@
             </div>
 
             <!-- Documents -->
-            <div class="bg-blue-50 p-4 rounded-sm mb-6">
+            <div id="documents" class="bg-blue-50 p-4 rounded-sm mb-6 scroll-mt-4">
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
                     <div class="flex justify-between items-center">
                         <div class="flex items-center">
                             <span class="material-icons mr-2 text-xs">folder</span>
                             <h2 class="text-sm font-semibold">Documents</h2>
                         </div>
-                        <button @click="$dispatch('open-modal', 'file-management')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50 transition-colors" style="border-radius: 2px !important;">
-                            <span class="material-icons text-xs mr-1">cloud_upload</span>
-                            Upload File
-                        </button>
+                        <div class="flex items-center gap-2">
+                            @can('edit-cases')
+                                <button type="button" @click="$dispatch('open-letter', 'engagement')" class="bg-white text-blue-600 px-3 py-1 text-xs font-medium flex items-center hover:bg-gray-50" style="border-radius: 2px !important;">
+                                    <span class="material-icons text-xs mr-1">handshake</span>Engagement Letter
+                                </button>
+                                <button type="button" @click="$dispatch('open-letter', 'closing')" class="bg-white text-blue-600 px-3 py-1 text-xs font-medium flex items-center hover:bg-gray-50" style="border-radius: 2px !important;">
+                                    <span class="material-icons text-xs mr-1">mark_email_read</span>Closing Letter
+                                </button>
+                            @endcan
+                            <button @click="$dispatch('open-modal', 'file-management')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50 transition-colors" style="border-radius: 2px !important;">
+                                <span class="material-icons text-xs mr-1">cloud_upload</span>
+                                Upload File
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="p-4">
-                    @if($case->files->count() > 0)
+                    @php $currentFiles = $case->files->where('is_latest', true)->sortByDesc('created_at'); @endphp
+                    @if($currentFiles->count() > 0)
                         <div class="space-y-3">
-                            @foreach($case->files as $file)
+                            @foreach($currentFiles as $file)
                             <div class="flex items-center justify-between p-3 bg-white rounded-sm border border-gray-200" style="border-radius: 2px !important;">
                                 <div class="flex items-center space-x-3">
                                     <span class="material-icons text-red-500 text-xs">picture_as_pdf</span>
                                     <div>
-                                        <p class="text-[11px] font-medium text-gray-900">{{ $file->file_name ?? 'Document' }}</p>
+                                        <p class="text-[11px] font-medium text-gray-900">{{ $file->file_name ?? 'Document' }}
+                                            @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
+                                        </p>
                                         <p class="text-[11px] text-gray-500">{{ $file->fileType->description ?? 'Document' }} • Uploaded {{ $file->created_at->format('d M Y') }}</p>
                                     </div>
                                 </div>
@@ -620,6 +652,14 @@
                                     <a href="{{ route('file-management.download', $file->id) }}" class="p-1 bg-green-50 rounded-sm hover:bg-green-100 border border-green-100" title="Download" style="border-radius: 2px !important;">
                                         <span class="material-icons text-green-600 text-xs">download</span>
                                     </a>
+                                    <button type="button" @click="$dispatch('file-versions', { mode: 'history', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-1 bg-indigo-50 rounded-sm hover:bg-indigo-100 border border-indigo-100" title="Version history" style="border-radius: 2px !important;">
+                                        <span class="material-icons text-indigo-600 text-xs">history</span>
+                                    </button>
+                                    @can('upload-files')
+                                        <button type="button" @click="$dispatch('file-versions', { mode: 'upload', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-1 bg-amber-50 rounded-sm hover:bg-amber-100 border border-amber-100" title="Upload new version" style="border-radius: 2px !important;">
+                                            <span class="material-icons text-amber-600 text-xs">upload_file</span>
+                                        </button>
+                                    @endcan
                                     <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                         @csrf
                                         @method('DELETE')
@@ -639,6 +679,12 @@
                     @endif
                 </div>
             </div>
+
+            <!-- Original Documents -->
+            @include('partials.case-original-documents')
+
+            @include('partials.case-letters')
+            @include('partials.file-versions-modal')
 
             <!-- Quick Actions -->
             <div class="bg-blue-50 p-4 rounded-sm mb-6">
