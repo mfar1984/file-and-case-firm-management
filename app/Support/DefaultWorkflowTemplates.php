@@ -11,7 +11,11 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Starter workflow templates, based on the firm's legal case management
  * framework (intake, per-module steps, closing). Firms can edit them in
- * Settings > Workflow. Step keys are only used to link SLA bases here.
+ * Settings > Workflow. Step keys link SLA bases and are copied to the steps,
+ * where outcome branches refer to them ('outcomes' => [step key => choices]).
+ * 'judgment_step' records the court judgment; 'appeal_step' takes its due
+ * date from the judgment's court level. 'addon' templates have no section and
+ * are added to a running workflow with "Add Stage".
  *
  * Step format: [key, stage, title, description, sla_days, base_key, optional]
  * base_key null = SLA counted from the workflow start date.
@@ -57,7 +61,35 @@ class DefaultWorkflowTemplates
         'stamp' => ['contract', 'Perjanjian yang telah disetem'],
         'return_docs' => ['correspondence', 'Akuan terima dokumen asal yang ditandatangani klien'],
         'closing_letter' => ['correspondence', 'Surat Tutup Fail yang dihantar'],
+        'gn_file' => ['court_document', 'Perintah Garnishee Nisi bermeterai'],
+        'gn_serve' => ['court_document', 'Afidavit penyampaian Perintah Nisi'],
+        'gn_absolute' => ['court_document', 'Perintah Garnishee Mutlak bermeterai'],
+        'wss_file' => ['court_document', 'Writ Penyitaan dan Penjualan bermeterai'],
+        'jds_file' => ['court_document', 'Saman Penghutang Penghakiman bermeterai'],
+        'jds_order' => ['court_document', 'Perintah bayaran / perintah mahkamah'],
+        'co_file' => ['court_document', 'Perintah Gadaian (Charging Order) Nisi bermeterai'],
+        'co_absolute' => ['court_document', 'Perintah Gadaian Mutlak & bukti pendaftaran'],
     ];
+
+    /** Outcome choices for the judgment step of civil cases (result = Judgment::RESULTS key). */
+    private static function judgmentOutcomes(): array
+    {
+        return [
+            ['label' => 'Menang', 'activate' => ['enforce'], 'skip' => ['appeal'], 'result' => 'won'],
+            ['label' => 'Kalah', 'activate' => ['appeal'], 'skip' => ['enforce'], 'result' => 'lost'],
+            ['label' => 'Menang sebahagian', 'activate' => ['appeal', 'enforce'], 'skip' => [], 'result' => 'partial'],
+            ['label' => 'Penghakiman persetujuan', 'activate' => ['enforce'], 'skip' => ['appeal'], 'result' => 'settled'],
+        ];
+    }
+
+    /** Outcomes of the mediation step: settled ends the trial stages. */
+    private static function mediationOutcomes(): array
+    {
+        return [
+            ['label' => 'Selesai (penyelesaian dicapai)', 'activate' => [], 'skip' => ['trial', 'submissions', 'judgment', 'appeal', 'enforce']],
+            ['label' => 'Gagal - teruskan ke bicara', 'activate' => [], 'skip' => []],
+        ];
+    }
 
     /** Step title => [file type code, what to attach], for updating existing templates. */
     public static function attachmentsByTitle(): array
@@ -106,7 +138,7 @@ class DefaultWorkflowTemplates
             ['submissions', 'Perbicaraan', 'Penghujahan Bertulis & Lisan', null, null, null, false],
             ['judgment', 'Keputusan', 'Keputusan / Penghakiman', 'Rekod keputusan mahkamah dan muat naik draf / perintah bermeterai.', null, null, false],
             ['appeal', 'Pasca-Penghakiman', 'Failkan Notis Rayuan (jika tidak berpuas hati)', 'Lazimnya 14 hari (Mahkamah Rendah) atau 1 bulan (Mahkamah Tinggi) dari tarikh keputusan. Semak had masa sebenar.', 14, 'judgment', true],
-            ['enforce', 'Pasca-Penghakiman', 'Penguatkuasaan penghakiman', 'WSS, Garnishee, Saman Penghutang Penghakiman, Kebankrapan / Penggulungan.', null, null, true],
+            ['enforce', 'Pasca-Penghakiman', 'Penguatkuasaan penghakiman', 'WSS, Garnishee, Saman Penghutang Penghakiman, Kebankrapan / Penggulungan. Guna "Add Stage" untuk menambah langkah Penguatkuasaan Penghakiman.', null, null, true],
         ];
     }
 
@@ -128,6 +160,16 @@ class DefaultWorkflowTemplates
                     ['defence_received', 'Respon Defendan', 'Terima Pernyataan Pembelaan', null, null, null, true],
                     ['reply', 'Respon Defendan', 'Failkan Jawapan kepada Pembelaan', null, 14, 'defence_received', true],
                 ], self::civilCommon(), self::closing('6 tahun (12 tahun jika penghakiman belum dikuatkuasakan)')),
+                'outcomes' => [
+                    'appearance_check' => [
+                        ['label' => 'Defendan hadir', 'activate' => ['defence_received', 'reply'], 'skip' => ['jid']],
+                        ['label' => 'Defendan gagal hadir', 'activate' => ['jid'], 'skip' => ['defence_received', 'reply']],
+                    ],
+                    'mediation' => self::mediationOutcomes(),
+                    'judgment' => self::judgmentOutcomes(),
+                ],
+                'judgment_step' => 'judgment',
+                'appeal_step' => 'appeal',
             ],
             [
                 'name' => 'Litigasi Sivil - Defendan', 'section' => 'CA', 'side' => 'respondent', 'role' => 'Defendant',
@@ -139,6 +181,16 @@ class DefaultWorkflowTemplates
                     ['jid_order', 'Kes Khas', 'Terima perintah JID (jika terlepas tarikh)', null, null, null, true],
                     ['set_aside', 'Kes Khas', 'Failkan permohonan mengetepikan JID', '30 hari dari penerimaan perintah JID.', 30, 'jid_order', true],
                 ], self::civilCommon(), self::closing('6 tahun')),
+                'outcomes' => [
+                    'jid_order' => [
+                        ['label' => 'Mohon ketepikan JID', 'activate' => ['set_aside'], 'skip' => []],
+                        ['label' => 'Tidak mencabar JID', 'activate' => [], 'skip' => ['set_aside']],
+                    ],
+                    'mediation' => self::mediationOutcomes(),
+                    'judgment' => self::judgmentOutcomes(),
+                ],
+                'judgment_step' => 'judgment',
+                'appeal_step' => 'appeal',
             ],
             [
                 'name' => 'Conveyancing / Hartanah', 'section' => 'CVY', 'role' => 'Penjual / Pembeli / Bank',
@@ -228,7 +280,64 @@ class DefaultWorkflowTemplates
                     ['stamp', 'Penyempurnaan', 'Penyeteman perjanjian (Stamping)', 'Lazimnya dalam 30 hari dari tarikh tandatangan.', 30, 'signing', false],
                 ], self::closing('6 tahun')),
             ],
+            self::enforcement(),
         ];
+    }
+
+    /**
+     * Add-on stage for a civil case after judgment: added to the case's workflow
+     * with "Add Stage" (no section, so it never starts on its own). Periods and
+     * forms must be checked against the Rules of Court 2012 by the firm.
+     */
+    private static function enforcement(): array
+    {
+        return [
+            'name' => 'Penguatkuasaan Penghakiman (Peringkat Tambahan)', 'section' => null, 'role' => null, 'addon' => true,
+            'description' => 'Tambah kepada workflow litigasi selepas penghakiman dengan butang "Add Stage". Semak tempoh dan borang dengan Kaedah-Kaedah Mahkamah 2012.',
+            'steps' => [
+                ['method', 'Kaedah Penguatkuasaan', 'Semak aset penghutang & pilih kaedah penguatkuasaan', 'Carian tanah, SSM, akaun bank, kenderaan. Pilih kaedah: langkah kaedah itu akan dibuka. Kaedah lain boleh dibuka kemudian dengan "Open now".', 14, null, false],
+                ['gn_file', 'Garnishee (A.49)', 'Failkan permohonan Perintah Garnishee Nisi', 'Ex parte, dengan afidavit: butiran penghakiman, jumlah belum dibayar dan garnishee (cth. bank).', null, null, false],
+                ['gn_serve', 'Garnishee (A.49)', 'Serah Perintah Nisi kepada Garnishee & Penghutang Penghakiman', 'Semak tempoh penyerahan sebelum tarikh pendengaran dalam A.49 k.3 KKM 2012.', null, null, false],
+                ['gn_absolute', 'Garnishee (A.49)', 'Pendengaran: Perintah Garnishee Mutlak', null, null, null, false],
+                ['gn_paid', 'Garnishee (A.49)', 'Terima bayaran daripada Garnishee & rekod dalam akaun klien', null, null, null, false],
+                ['wss_file', 'Writ Penyitaan & Penjualan (A.46-47)', 'Failkan Writ Penyitaan dan Penjualan (WSS)', null, null, null, false],
+                ['wss_seize', 'Writ Penyitaan & Penjualan (A.46-47)', 'Penyitaan oleh bailif mahkamah', 'Bayar deposit bailif dan beri alamat aset.', null, null, false],
+                ['wss_sale', 'Writ Penyitaan & Penjualan (A.46-47)', 'Lelongan / jualan awam', null, null, null, false],
+                ['wss_proceeds', 'Writ Penyitaan & Penjualan (A.46-47)', 'Terima hasil jualan & rekod dalam akaun klien', null, null, null, false],
+                ['jds_file', 'Saman Penghutang Penghakiman (A.48)', 'Failkan Saman Penghutang Penghakiman (JDS)', null, null, null, false],
+                ['jds_serve', 'Saman Penghutang Penghakiman (A.48)', 'Serah JDS kepada penghutang penghakiman', 'Semak cara dan tempoh penyerahan dalam A.48 KKM 2012.', null, null, false],
+                ['jds_hearing', 'Saman Penghutang Penghakiman (A.48)', 'Pemeriksaan penghutang & pendengaran JDS', null, null, null, false],
+                ['jds_order', 'Saman Penghutang Penghakiman (A.48)', 'Perintah bayaran (ansuran) / tindakan lanjut', null, null, null, false],
+                ['co_file', 'Perintah Gadaian (A.50)', 'Failkan permohonan Perintah Gadaian (Charging Order) Nisi', 'Ke atas tanah / saham milik penghutang penghakiman.', null, null, false],
+                ['co_absolute', 'Perintah Gadaian (A.50)', 'Pendengaran: Perintah Gadaian Mutlak & daftar di Pejabat Tanah', null, null, null, false],
+                ['insolvency', 'Kebankrapan / Penggulungan', 'Buka fail baru untuk Kebankrapan / Penggulungan', 'Prosiding berasingan dengan nombor kes baru. Daftar kes baru dan catat nombor kes ini dalam nota.', null, null, false],
+                ['satisfied', 'Selesai', 'Penghakiman dijelaskan / ditutup', 'Rekod jumlah diterima, kos dan baki (jika ada).', null, null, false],
+            ],
+            'outcomes' => [
+                'method' => [
+                    ['label' => 'Garnishee', 'activate' => ['gn_file', 'gn_serve', 'gn_absolute', 'gn_paid'], 'skip' => []],
+                    ['label' => 'Writ Penyitaan & Penjualan (WSS)', 'activate' => ['wss_file', 'wss_seize', 'wss_sale', 'wss_proceeds'], 'skip' => []],
+                    ['label' => 'Saman Penghutang Penghakiman (JDS)', 'activate' => ['jds_file', 'jds_serve', 'jds_hearing', 'jds_order'], 'skip' => []],
+                    ['label' => 'Perintah Gadaian (Charging Order)', 'activate' => ['co_file', 'co_absolute'], 'skip' => []],
+                    ['label' => 'Kebankrapan / Penggulungan (kes baru)', 'activate' => ['insolvency'], 'skip' => []],
+                ],
+            ],
+        ];
+    }
+
+    /** Step keys that some outcome opens: such steps start as "waiting". */
+    public static function activatedKeys(iterable $outcomeLists): array
+    {
+        $keys = [];
+        foreach ($outcomeLists as $outcomes) {
+            foreach ((array) $outcomes as $o) {
+                foreach ((array) ($o['activate'] ?? []) as $k) {
+                    $keys[$k] = true;
+                }
+            }
+        }
+
+        return array_keys($keys);
     }
 
     /** Install the starter templates for a firm that has none. Returns templates created. */
@@ -238,44 +347,124 @@ class DefaultWorkflowTemplates
             return 0;
         }
 
-        // Older migrations call this before later columns exist
-        $hasSide = Schema::hasColumn('workflow_templates', 'client_side');
-        $hasAttach = Schema::hasColumn('workflow_template_steps', 'requires_attachment');
-
-        return DB::transaction(function () use ($firmId, $hasSide, $hasAttach) {
+        return DB::transaction(function () use ($firmId) {
             $count = 0;
             foreach (self::definitions() as $order => $def) {
-                $template = WorkflowTemplate::withoutGlobalScope(FirmScope::class)->create([
-                    'firm_id' => $firmId,
-                    'name' => $def['name'],
-                    'section_code' => $def['section'],
-                    'client_role' => $def['role'],
-                    'description' => $def['description'],
-                    'sort_order' => ($order + 1) * 10,
-                ] + ($hasSide ? ['client_side' => $def['side'] ?? null] : []));
-
-                $ids = [];
-                foreach ($def['steps'] as $i => [$key, $stage, $title, $desc, $sla, $baseKey, $optional]) {
-                    $attach = $hasAttach ? [
-                        'requires_attachment' => isset(self::ATTACHMENTS[$key]),
-                        'attachment_file_type' => self::ATTACHMENTS[$key][0] ?? null,
-                        'attachment_hint' => self::ATTACHMENTS[$key][1] ?? null,
-                    ] : [];
-                    $ids[$key] = WorkflowTemplateStep::create($attach + [
-                        'workflow_template_id' => $template->id,
-                        'stage' => $stage,
-                        'title' => $title,
-                        'description' => $desc,
-                        'sla_days' => $sla,
-                        'sla_base_step_id' => $baseKey ? ($ids[$baseKey] ?? null) : null,
-                        'is_optional' => $optional,
-                        'sort_order' => ($i + 1) * 10,
-                    ])->id;
-                }
+                self::createTemplate($firmId, $def, ($order + 1) * 10);
                 $count++;
             }
 
             return $count;
         });
+    }
+
+    /** Add-on templates (e.g. enforcement) for a firm that does not have one of that name. */
+    public static function installMissingAddons(int $firmId): int
+    {
+        // A firm without templates gets everything (add-ons included) from install()
+        if (! WorkflowTemplate::withoutGlobalScope(FirmScope::class)->where('firm_id', $firmId)->exists()) {
+            return 0;
+        }
+        $count = 0;
+        $order = (int) WorkflowTemplate::withoutGlobalScope(FirmScope::class)->where('firm_id', $firmId)->max('sort_order');
+        foreach (self::definitions() as $def) {
+            $exists = WorkflowTemplate::withoutGlobalScope(FirmScope::class)
+                ->where('firm_id', $firmId)->where('name', $def['name'])->exists();
+            if (! empty($def['addon']) && ! $exists) {
+                self::createTemplate($firmId, $def, $order += 10);
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Give a firm's starter templates their outcome branches. Only templates whose
+     * steps are still exactly the starter steps (same titles, same order) are
+     * changed; edited templates and running case workflows are left alone.
+     */
+    public static function upgradeBranches(int $firmId): int
+    {
+        $count = 0;
+        foreach (self::definitions() as $def) {
+            if (empty($def['outcomes']) && empty($def['judgment_step'])) {
+                continue;
+            }
+            $titles = array_column($def['steps'], 2);
+            $templates = WorkflowTemplate::withoutGlobalScope(FirmScope::class)
+                ->where('firm_id', $firmId)->where('name', $def['name'])->with('steps')->get();
+            foreach ($templates as $template) {
+                if ($template->steps->pluck('title')->all() !== $titles) {
+                    continue;
+                }
+                DB::transaction(function () use ($template, $def) {
+                    foreach ($template->steps->values() as $i => $step) {
+                        $fields = self::branchFields($def, $def['steps'][$i]);
+                        // The enforcement step now points to the add-on stage (only if its text was not edited)
+                        if ($fields['step_key'] === 'enforce' && $step->description === 'WSS, Garnishee, Saman Penghutang Penghakiman, Kebankrapan / Penggulungan.') {
+                            $fields['description'] = $def['steps'][$i][3];
+                        }
+                        $step->update($fields);
+                    }
+                });
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /** step_key, outcomes and judgment flags of one starter step. */
+    private static function branchFields(array $def, array $stepDef): array
+    {
+        $key = $stepDef[0];
+
+        return [
+            'step_key' => $key,
+            'outcomes' => $def['outcomes'][$key] ?? null,
+            'records_judgment' => ($def['judgment_step'] ?? null) === $key,
+            'appeal_deadline' => ($def['appeal_step'] ?? null) === $key,
+        ];
+    }
+
+    private static function createTemplate(int $firmId, array $def, int $sortOrder): WorkflowTemplate
+    {
+        // Older migrations call this before later columns exist
+        $hasSide = Schema::hasColumn('workflow_templates', 'client_side');
+        $hasAttach = Schema::hasColumn('workflow_template_steps', 'requires_attachment');
+        $hasBranches = Schema::hasColumn('workflow_template_steps', 'outcomes');
+
+        $template = WorkflowTemplate::withoutGlobalScope(FirmScope::class)->create([
+            'firm_id' => $firmId,
+            'name' => $def['name'],
+            'section_code' => $def['section'],
+            'client_role' => $def['role'],
+            'description' => $def['description'],
+            'sort_order' => $sortOrder,
+        ] + ($hasSide ? ['client_side' => $def['side'] ?? null] : []));
+
+        $ids = [];
+        foreach ($def['steps'] as $i => $stepDef) {
+            [$key, $stage, $title, $desc, $sla, $baseKey, $optional] = $stepDef;
+            $attach = $hasAttach ? [
+                'requires_attachment' => isset(self::ATTACHMENTS[$key]),
+                'attachment_file_type' => self::ATTACHMENTS[$key][0] ?? null,
+                'attachment_hint' => self::ATTACHMENTS[$key][1] ?? null,
+            ] : [];
+            $branches = $hasBranches ? self::branchFields($def, $stepDef) : [];
+            $ids[$key] = WorkflowTemplateStep::create($attach + $branches + [
+                'workflow_template_id' => $template->id,
+                'stage' => $stage,
+                'title' => $title,
+                'description' => $desc,
+                'sla_days' => $sla,
+                'sla_base_step_id' => $baseKey ? ($ids[$baseKey] ?? null) : null,
+                'is_optional' => $optional,
+                'sort_order' => ($i + 1) * 10,
+            ])->id;
+        }
+
+        return $template;
     }
 }

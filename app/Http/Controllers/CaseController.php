@@ -213,7 +213,7 @@ class CaseController extends Controller
 
 
         // Workflow checklist and the templates that can start one
-        $case->load(['workflow.steps.completedBy', 'workflow.steps.attachments']);
+        $case->load(['workflow.steps.completedBy', 'workflow.steps.attachments', 'workflow.steps.branchStep']);
         $workflowTemplates = \App\Models\WorkflowTemplate::withoutGlobalScope(\App\Scopes\FirmScope::class)
             ->where('firm_id', $case->firm_id)
             ->active()

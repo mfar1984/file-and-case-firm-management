@@ -41,6 +41,11 @@ class CourtCase extends Model
         'name_of_property',
         'others_document',
         'firm_id',
+        // Court judgment (B5)
+        'judgment_date',
+        'judgment_result',
+        'court_level',
+        'judgment_notes',
     ];
 
     protected $casts = [
@@ -49,6 +54,7 @@ class CourtCase extends Model
         'claim_amount' => 'decimal:2',
         'closed_at' => 'date',
         'retention_until' => 'date',
+        'judgment_date' => 'date',
     ];
 
     /**
@@ -388,7 +394,7 @@ class CourtCase extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['case_number', 'title', 'case_type_id', 'case_status_id', 'court_location', 'claim_amount'])
+            ->logOnly(['case_number', 'title', 'case_type_id', 'case_status_id', 'court_location', 'claim_amount', 'judgment_date', 'judgment_result', 'court_level'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

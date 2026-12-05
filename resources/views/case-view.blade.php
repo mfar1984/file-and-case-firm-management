@@ -524,6 +524,9 @@
 
 
 
+            <!-- Court judgment -->
+            @include('partials.case-judgment')
+
             <!-- Workflow -->
             @include('partials.case-workflow')
 
@@ -902,7 +905,7 @@
                                         <option value="court_hearing">Court Hearing</option><option value="mention">Mention (Sebutan)</option><option value="case_management">Case Management (CM)</option><option value="trial">Trial (Bicara)</option><option value="mediation">Mediation</option>
                                         <option value="document_filing">Document Filing</option>
                                         <option value="payment">Payment</option>
-                                        <option value="settlement">Settlement</option>
+                                        <option value="settlement">Settlement</option><option value="judgment">Judgment (Keputusan)</option>
                                         <option value="other">Other</option>
                                     </select>
                                 </div>
@@ -1132,7 +1135,7 @@
                                         <option value="court_hearing">Court Hearing</option><option value="mention">Mention (Sebutan)</option><option value="case_management">Case Management (CM)</option><option value="trial">Trial (Bicara)</option><option value="mediation">Mediation</option>
                                         <option value="document_filing">Document Filing</option>
                                         <option value="payment">Payment</option>
-                                        <option value="settlement">Settlement</option>
+                                        <option value="settlement">Settlement</option><option value="judgment">Judgment (Keputusan)</option>
                                         <option value="other">Other</option>
                                     </select>
                                 </div>

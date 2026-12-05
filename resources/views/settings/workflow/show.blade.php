@@ -7,13 +7,35 @@
 @section('content')
 @php
     $steps = $template->steps;
+    $byKey = $steps->whereNotNull('step_key')->keyBy('step_key');
+    // Steps that some outcome opens: they wait until that outcome is chosen on a case
+    $waitingKeys = array_flip(\App\Support\DefaultWorkflowTemplates::activatedKeys($steps->pluck('outcomes')));
+    $openedBy = [];
+    foreach ($steps as $s) {
+        foreach ($s->outcomes ?? [] as $o) {
+            foreach ((array) ($o['activate'] ?? []) as $k) {
+                $openedBy[$k][] = \Illuminate\Support\Str::limit($s->title, 40) . ' → ' . $o['label'];
+            }
+        }
+    }
+    $results = \App\Support\Judgment::RESULTS;
+    $idsOf = fn ($keys) => collect((array) $keys)->map(fn ($k) => $byKey->get($k)?->id)->filter()->map(fn ($id) => (string) $id)->values()->all();
     $stepPayload = fn ($s) => [
         'id' => $s->id,
         'stage' => $s->stage,
         'title' => $s->title,
         'description' => $s->description,
         'sla_days' => $s->sla_days,
+        'sla_months' => $s->sla_months,
         'sla_base_step_id' => $s->sla_base_step_id,
+        'records_judgment' => $s->records_judgment,
+        'appeal_deadline' => $s->appeal_deadline,
+        'outcomes' => collect($s->outcomes ?? [])->map(fn ($o) => [
+            'label' => $o['label'] ?? '',
+            'activate' => $idsOf($o['activate'] ?? []),
+            'skip' => $idsOf($o['skip'] ?? []),
+            'result' => $o['result'] ?? '',
+        ])->values()->all(),
         'is_optional' => $s->is_optional,
         'requires_attachment' => $s->requires_attachment,
         'attachment_hint' => $s->attachment_hint,
@@ -58,7 +80,7 @@
         <div id="steps" class="p-4 md:p-6 scroll-mt-4">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-sm font-semibold text-gray-800">Steps ({{ $steps->count() }})</h2>
-                <button type="button" @click="open('add', { sla_base_step_id: '', is_optional: false, requires_attachment: false, attachment_file_type: '' })" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium flex items-center">
+                <button type="button" @click="open('add', { sla_base_step_id: '', is_optional: false, requires_attachment: false, attachment_file_type: '', records_judgment: false, appeal_deadline: false, outcomes: [] })" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium flex items-center">
                     <span class="material-icons text-xs mr-1">add</span>Add Step
                 </button>
             </div>
@@ -84,10 +106,29 @@
                                     @if($s->requires_attachment)<span class="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800" title="A document must be attached to mark this step done"><span class="material-icons" style="font-size:11px">attach_file</span>Attachment required</span>@endif
                                     @if($s->description)<div class="text-[11px] text-gray-500">{{ $s->description }}</div>@endif
                                     @if($s->requires_attachment && $s->attachment_hint)<div class="text-[11px] text-amber-700">Attach: {{ $s->attachment_hint }}@if($s->attachment_file_type) ({{ $fileTypes[$s->attachment_file_type] ?? $s->attachment_file_type }})@endif</div>@endif
+                                    @if($s->records_judgment)<span class="mt-1 mr-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-purple-100 text-purple-800"><span class="material-icons" style="font-size:11px">gavel</span>&nbsp;Records the judgment</span>@endif
+                                    @if($s->appeal_deadline)<span class="mt-1 mr-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-purple-100 text-purple-800" title="14 days from a Subordinate Court decision, 1 month from the High Court or Court of Appeal"><span class="material-icons" style="font-size:11px">event</span>&nbsp;Appeal deadline from judgment</span>@endif
+                                    @if($s->step_key !== null && isset($waitingKeys[$s->step_key]))
+                                        <div class="text-[11px] text-gray-500 mt-1"><span class="material-icons align-middle" style="font-size:12px">hourglass_empty</span> Waits until: {{ implode('; ', $openedBy[$s->step_key] ?? []) }}</div>
+                                    @endif
+                                    @foreach($s->outcomes ?? [] as $o)
+                                        <div class="text-[11px] text-blue-800 mt-1">
+                                            <span class="material-icons align-middle" style="font-size:12px">call_split</span>
+                                            <span class="font-medium">{{ $o['label'] }}</span>@if(! empty($o['result']) && $s->records_judgment) <span class="text-gray-500">({{ $results[$o['result']] ?? $o['result'] }})</span>@endif:
+                                            @php
+                                                $opens = collect($o['activate'] ?? [])->map(fn ($k) => $byKey->get($k)?->title)->filter();
+                                                $skips = collect($o['skip'] ?? [])->map(fn ($k) => $byKey->get($k)?->title)->filter();
+                                            @endphp
+                                            @if($opens->isNotEmpty()) opens {{ $opens->map(fn ($t) => \Illuminate\Support\Str::limit($t, 35))->implode(', ') }}@endif
+                                            @if($opens->isNotEmpty() && $skips->isNotEmpty()) · @endif
+                                            @if($skips->isNotEmpty()) skips {{ $skips->map(fn ($t) => \Illuminate\Support\Str::limit($t, 35))->implode(', ') }}@endif
+                                            @if($opens->isEmpty() && $skips->isEmpty()) <span class="text-gray-500">continues as planned</span>@endif
+                                        </div>
+                                    @endforeach
                                 </td>
                                 <td class="py-2 px-3 text-xs text-gray-700">
-                                    @if($s->sla_days !== null)
-                                        <span class="font-medium">{{ $s->sla_days }} {{ $s->sla_working_days ? 'working days' : 'days' }}</span>
+                                    @if($s->sla_days !== null || $s->sla_months)
+                                        <span class="font-medium">{{ collect([$s->sla_months ? $s->sla_months.' '.\Illuminate\Support\Str::plural('month', $s->sla_months) : null, $s->sla_days !== null && ($s->sla_days || ! $s->sla_months) ? $s->sla_days.' '.($s->sla_working_days ? 'working days' : 'days') : null])->filter()->implode(' + ') }}</span>
                                         <div class="text-[11px] text-gray-500">after {{ $s->baseStep->title ?? 'workflow start' }}</div>
                                     @else
                                         <span class="text-gray-400">-</span>
@@ -122,7 +163,7 @@
 
     {{-- Add / edit step (one form, action switches) --}}
     <div class="modal-overlay" x-show="modal === 'add' || modal === 'edit'" x-cloak @click.self="modal = null">
-        <form method="POST" :action="modal === 'edit' ? step.url : @js(route('settings.workflow.steps.store', $template))" class="modal-panel max-w-lg">
+        <form method="POST" :action="modal === 'edit' ? step.url : @js(route('settings.workflow.steps.store', $template))" class="modal-panel max-w-2xl">
             @csrf
             <template x-if="modal === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
             <div class="modal-header">
@@ -145,9 +186,13 @@
                     <label class="block text-xs font-medium text-gray-700 mb-1">Guidance</label>
                     <textarea name="description" rows="2" :value="step.description || ''" maxlength="2000" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
                 </div>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-gray-700 mb-1">SLA (days)</label>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">SLA (months)</label>
+                        <input type="number" name="sla_months" min="0" max="120" :value="step.sla_months ?? ''" placeholder="None" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">+ SLA (days)</label>
                         <input type="number" name="sla_days" min="0" max="3650" :value="step.sla_days ?? ''" placeholder="None" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
                     <div class="col-span-2">
@@ -164,11 +209,56 @@
                     <input type="checkbox" name="sla_working_days" value="1" :checked="step.sla_working_days" class="rounded-sm border-gray-300 text-blue-600 mr-2">
                     Count working days only (skip weekends and public holidays)
                 </label>
-                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA days. A due date on a weekend or public holiday moves to the next working day (set them in <a href="{{ route('settings.global') }}#working-days" target="_blank" class="text-blue-600 hover:underline">Global Config</a>). Leave SLA empty for steps without a deadline.</p>
+                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA months and days (months are calendar months, e.g. 1 month after 31 Jan is 28/29 Feb). A due date on a weekend or public holiday moves to the next working day (set them in <a href="{{ route('settings.global') }}#working-days" target="_blank" class="text-blue-600 hover:underline">Global Config</a>). Leave SLA empty for steps without a deadline.</p>
                 <label class="inline-flex items-center text-xs text-gray-700">
                     <input type="checkbox" name="is_optional" value="1" :checked="step.is_optional" class="rounded-sm border-gray-300 text-blue-600 mr-2">
                     Optional (only applies to some cases)
                 </label>
+                {{-- Outcomes: branches chosen when the step is marked done --}}
+                <div class="border border-gray-200 rounded-sm p-3 bg-gray-50">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-gray-700">Outcomes (branches)</span>
+                        <button type="button" @click="step.outcomes = [...(step.outcomes || []), { label: '', activate: [], skip: [], result: '' }]" class="text-xs text-blue-700 hover:underline flex items-center"><span class="material-icons text-xs mr-0.5">add</span>Add outcome</button>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-1">Optional. When this step is marked done, staff choose one outcome, e.g. "Defendant appeared" / "Defendant failed to appear". Each outcome can open steps and skip steps that no longer apply. Steps that an outcome opens wait (not counted, no due date) until it is chosen.</p>
+                    <template x-for="(o, i) in (step.outcomes || [])" :key="i">
+                        <div class="border border-gray-200 bg-white rounded-sm p-2 mt-2">
+                            <div class="flex items-center gap-2">
+                                <input type="text" :name="`outcomes[${i}][label]`" x-model="o.label" required maxlength="100" placeholder="Outcome, e.g. Won" class="flex-1 px-3 py-1.5 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <select :name="`outcomes[${i}][result]`" x-model="o.result" x-show="step.records_judgment" :disabled="!step.records_judgment" class="w-48 px-2 py-1.5 border border-gray-300 rounded-sm text-xs" title="Judgment result recorded with this outcome">
+                                    <option value="">Result: ask</option>
+                                    @foreach($results as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach
+                                </select>
+                                <button type="button" @click="step.outcomes.splice(i, 1)" class="text-gray-400 hover:text-red-600" title="Remove outcome"><span class="material-icons text-sm">close</span></button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 mt-2">
+                                @foreach(['activate' => 'Opens these steps', 'skip' => 'Skips these steps'] as $field => $fieldLabel)
+                                    <div>
+                                        <div class="text-[11px] font-medium text-gray-600 mb-1">{{ $fieldLabel }}</div>
+                                        <div class="max-h-32 overflow-y-auto border border-gray-200 rounded-sm p-1.5 space-y-0.5">
+                                            @foreach($steps as $s)
+                                                <label class="flex items-start text-[11px] text-gray-700" x-show="step.id != {{ $s->id }}">
+                                                    <input type="checkbox" :name="`outcomes[${i}][{{ $field }}][]`" value="{{ $s->id }}" x-model="o.{{ $field }}" :disabled="step.id == {{ $s->id }}" class="rounded-sm border-gray-300 text-blue-600 mr-1.5 mt-0.5">
+                                                    <span>{{ $loop->iteration }}. {{ \Illuminate\Support\Str::limit($s->title, 55) }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div class="border border-gray-200 rounded-sm p-3 bg-gray-50 space-y-1.5">
+                    <label class="flex items-start text-xs text-gray-700">
+                        <input type="checkbox" name="records_judgment" value="1" :checked="step.records_judgment" @change="step.records_judgment = $event.target.checked" class="rounded-sm border-gray-300 text-blue-600 mr-2 mt-0.5">
+                        <span>Records the court judgment (asks for the result and the court level when marked done; shown on the case page)</span>
+                    </label>
+                    <label class="flex items-start text-xs text-gray-700">
+                        <input type="checkbox" name="appeal_deadline" value="1" :checked="step.appeal_deadline" class="rounded-sm border-gray-300 text-blue-600 mr-2 mt-0.5">
+                        <span>Due date is the Notice of Appeal deadline: 14 days from a Subordinate Court judgment, 1 month from the High Court or Court of Appeal (once the judgment is recorded; until then the SLA above applies)</span>
+                    </label>
+                </div>
                 <div class="border border-gray-200 rounded-sm p-3 bg-gray-50" x-data="{ get req() { return !!step.requires_attachment } }">
                     <label class="inline-flex items-center text-xs text-gray-700 font-medium">
                         <input type="checkbox" name="requires_attachment" value="1" :checked="step.requires_attachment" @change="step.requires_attachment = $event.target.checked" class="rounded-sm border-gray-300 text-blue-600 mr-2">

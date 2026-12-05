@@ -9,7 +9,9 @@
     $latestLetter = fn ($title) => $case->files->where('is_latest', true)->where('description', $title)->sortByDesc('created_at')->first();
     $fileViewUrl = fn ($f) => route('file-management.view', hash('sha256', $f->id . '|' . $f->file_path . '|' . config('app.key')));
     $kycClientForSteps = $kycClient ?? null;
-    $stepShortcuts = function ($step) use ($latestLetter, $fileViewUrl, $kycClientForSteps, $canEdit) {
+    // Add-on stage offered on the enforcement step (e.g. "Penguatkuasaan Penghakiman")
+    $enforcementTemplate = $workflowTemplates->first(fn ($t) => ! $t->section_code && str_starts_with(mb_strtolower($t->name), 'penguatkuasaan'));
+    $stepShortcuts = function ($step) use ($latestLetter, $fileViewUrl, $kycClientForSteps, $canEdit, $enforcementTemplate) {
         $t = mb_strtolower($step->title);
         $out = [];
         $letter = match (true) {
@@ -37,6 +39,12 @@
         if ((str_contains($t, 'akaun klien') || str_contains($t, 'client account')) && auth()->user()->can('view-accounting')) {
             $out[] = ['label' => 'Client account', 'icon' => 'account_balance_wallet', 'href' => '#client-account'];
         }
+        if ($canEdit && $enforcementTemplate && $step->isOpen() && (str_contains($t, 'penguatkuasaan penghakiman') || str_contains($t, 'enforcement of judgment'))) {
+            $out[] = ['label' => 'Add enforcement steps', 'icon' => 'playlist_add', 'append' => $enforcementTemplate->id];
+        }
+        if ($step->records_judgment && $step->status === 'done') {
+            $out[] = ['label' => 'Judgment record', 'icon' => 'gavel', 'href' => '#judgment'];
+        }
         return $out;
     };
     $role = mb_strtolower((string) $case->client_role);
@@ -53,8 +61,22 @@
             ->map(fn ($f) => ['id' => $f->id, 'name' => $f->file_name . ($f->description ? ' - ' . $f->description : '') . ' (' . $f->created_at->format('d M Y') . ')'])->values();
         $steps = $workflow->steps;
         $byId = $steps->keyBy('id');
-        $closedCount = $steps->whereIn('status', ['done', 'skipped'])->count();
-        $progress = $steps->count() ? (int) round($closedCount / $steps->count() * 100) : 0;
+        // Waiting steps (opened only by another step's outcome) are not counted
+        $counted = $steps->where('status', '!=', 'waiting');
+        $closedCount = $counted->whereIn('status', ['done', 'skipped'])->count();
+        $progress = $counted->count() ? (int) round($closedCount / $counted->count() * 100) : 0;
+        $waitingCount = $steps->count() - $counted->count();
+        $openedBy = [];
+        foreach ($steps as $s) {
+            foreach ($s->outcomeOptions() as $o) {
+                foreach ((array) ($o['activate'] ?? []) as $k) {
+                    $openedBy[$k][] = \Illuminate\Support\Str::limit($s->title, 45) . ' → ' . $o['label'];
+                }
+            }
+        }
+        $judgmentResults = \App\Support\Judgment::RESULTS;
+        $courtLevels = \App\Support\Judgment::COURT_LEVELS;
+        $defaultCourtLevel = $case->court_level ?: \App\Support\Judgment::levelFromJurisdiction($case->jurisdiction);
         $overdueCount = $steps->filter->isOverdue()->count();
         $dueSoonCount = $steps->filter(fn ($s) => $s->isOpen() && $s->due_date && ! $s->isOverdue() && $s->daysLeft() <= 7)->count();
         $nextStep = $steps->first(fn ($s) => $s->isOpen() && ! $s->is_optional) ?? $steps->first->isOpen();
@@ -79,6 +101,9 @@
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" @click="open('add')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50">
                         <span class="material-icons text-xs mr-1">add</span>Add Step
+                    </button>
+                    <button type="button" @click="open('append', { template_id: '' })" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50" title="Add the steps of another template to the end of this workflow (e.g. enforcement after judgment)">
+                        <span class="material-icons text-xs mr-1">playlist_add</span>Add Stage
                     </button>
                     <button type="button" @click="open('change')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50" title="Load another workflow template from Settings">
                         <span class="material-icons text-xs mr-1">swap_horiz</span>Change Workflow
@@ -143,8 +168,9 @@
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                 <div class="bg-white border border-gray-200 rounded-sm p-3">
                     <div class="text-[11px] text-gray-500">Progress</div>
-                    <div class="text-sm font-semibold text-gray-900">{{ $closedCount }} / {{ $steps->count() }} steps</div>
+                    <div class="text-sm font-semibold text-gray-900">{{ $closedCount }} / {{ $counted->count() }} steps</div>
                     <div class="h-1.5 bg-gray-100 rounded-sm mt-2 overflow-hidden"><div class="h-full bg-blue-600" style="width: {{ $progress }}%"></div></div>
+                    @if($waitingCount)<div class="text-[11px] text-gray-500 mt-1" title="Steps that only apply after another step's outcome">+ {{ $waitingCount }} waiting for an outcome</div>@endif
                 </div>
                 <div class="bg-white border border-gray-200 rounded-sm p-3">
                     <div class="text-[11px] text-gray-500">Client's role</div>
@@ -167,10 +193,13 @@
             {{-- Steps grouped by stage --}}
             <div class="bg-white border border-gray-200 rounded-sm divide-y divide-gray-100">
                 @foreach($steps->groupBy(fn ($s) => $s->stage ?: 'Other') as $stage => $stageSteps)
-                    @php $stageDone = $stageSteps->whereIn('status', ['done', 'skipped'])->count(); @endphp
-                    <div class="px-3 py-2 bg-gray-50 flex items-center justify-between">
+                    @php
+                        $stageCounted = $stageSteps->where('status', '!=', 'waiting');
+                        $stageDone = $stageCounted->whereIn('status', ['done', 'skipped'])->count();
+                    @endphp
+                    <div class="px-3 py-2 bg-gray-50 flex items-center justify-between {{ $stageCounted->isEmpty() ? 'opacity-60' : '' }}">
                         <span class="text-xs font-semibold text-gray-700">{{ $stage }}</span>
-                        <span class="text-[11px] text-gray-500">{{ $stageDone }}/{{ $stageSteps->count() }}</span>
+                        <span class="text-[11px] text-gray-500">{{ $stageCounted->isEmpty() ? 'Waiting' : $stageDone.'/'.$stageCounted->count() }}</span>
                     </div>
                     @foreach($stageSteps as $step)
                         @php
@@ -180,15 +209,20 @@
                             $icon = match (true) {
                                 $step->status === 'done' => ['check_circle', 'text-green-600'],
                                 $step->status === 'skipped' => ['do_not_disturb_on', 'text-gray-400'],
+                                $step->status === 'waiting' => ['hourglass_empty', 'text-gray-300'],
                                 $overdue => ['error', 'text-red-600'],
                                 default => ['radio_button_unchecked', 'text-gray-400'],
                             };
+                            $slaLabel = collect([
+                                $step->sla_months ? $step->sla_months.' '.\Illuminate\Support\Str::plural('month', $step->sla_months) : null,
+                                $step->sla_days ? $step->sla_days.($step->sla_working_days ? ' working days' : ' days') : null,
+                            ])->filter()->implode(' + ');
                             $payload = [
                                 'id' => $step->id,
                                 'title' => $step->title,
                                 'notes' => $step->notes,
                                 'due_date' => $step->due_date_manual ? $step->due_date?->toDateString() : '',
-                                'sla' => $step->sla_days ? $step->sla_days.($step->sla_working_days ? ' working days' : ' days').' after '.($base->title ?? 'workflow start') : null,
+                                'sla' => $slaLabel !== '' ? $slaLabel.' after '.($base->title ?? ($step->sla_start_date ? 'stage start ('.$fmt($step->sla_start_date).')' : 'workflow start')) : null,
                                 'complete_url' => route('case.workflow.steps.complete', [$case->id, $step->id]),
                                 'attach_url' => route('case.workflow.steps.attach', [$case->id, $step->id]),
                                 'requires_attachment' => $step->requires_attachment,
@@ -196,13 +230,27 @@
                                 'attachment_file_type' => $step->attachment_file_type ?? '',
                                 'has_files' => $step->attachments->isNotEmpty(),
                                 'update_url' => route('case.workflow.steps.update', [$case->id, $step->id]),
+                                'outcomes' => collect($step->outcomeOptions())->map(fn ($o) => ['label' => $o['label'], 'result' => $o['result'] ?? ''])->values()->all(),
+                                'records_judgment' => $step->records_judgment,
+                                // An existing judgment (e.g. recorded on the case card) fills the form
+                                'default_date' => $step->records_judgment && $case->judgment_date ? $case->judgment_date->toDateString() : '',
+                                'judgment_result' => $step->records_judgment ? (string) $case->judgment_result : '',
+                                'judgment_notes' => $step->records_judgment ? (string) $case->judgment_notes : '',
                             ];
                         @endphp
-                        <div class="px-3 py-2.5 flex items-start gap-3 {{ $overdue ? 'bg-red-50/60' : '' }}">
+                        <div class="px-3 py-2.5 flex items-start gap-3 {{ $overdue ? 'bg-red-50/60' : '' }} {{ $step->status === 'waiting' ? 'bg-gray-50/70' : '' }}">
                             <span class="material-icons {{ $icon[1] }} mt-0.5">{{ $icon[0] }}</span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-medium {{ $step->status === 'pending' ? 'text-gray-900' : 'text-gray-500' }} {{ $step->status === 'skipped' ? 'line-through' : '' }}">{{ $step->title }}</span>
+                                    <span class="text-xs font-medium {{ $step->status === 'pending' ? 'text-gray-900' : ($step->status === 'waiting' ? 'text-gray-400' : 'text-gray-500') }} {{ $step->status === 'skipped' ? 'line-through' : '' }}">{{ $step->title }}</span>
+                                    @if($step->status === 'waiting')
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-500">Waiting for an outcome</span>
+                                    @endif
+                                    @if($step->outcome)
+                                        <span class="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-blue-100 text-blue-800"><span class="material-icons" style="font-size:11px">call_split</span>&nbsp;{{ $step->outcome }}</span>
+                                    @elseif($step->isOpen() && $step->outcomeOptions())
+                                        <span class="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-blue-50 text-blue-700" title="Choose the outcome when marking done: {{ implode(' / ', array_column($step->outcomeOptions(), 'label')) }}"><span class="material-icons" style="font-size:11px">call_split</span>&nbsp;Choose outcome</span>
+                                    @endif
                                     @if($step->is_optional)
                                         <span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-600">Optional</span>
                                     @endif
@@ -210,8 +258,11 @@
                                         <span class="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800" title="{{ $step->attachment_hint }}"><span class="material-icons" style="font-size:11px">attach_file</span>Attachment required</span>
                                     @endif
                                 </div>
-                                @if($step->description)
+                                @if($step->description && $step->status !== 'waiting')
                                     <p class="text-[11px] text-gray-500 mt-0.5">{{ $step->description }}</p>
+                                @endif
+                                @if($step->status === 'waiting')
+                                    <p class="text-[11px] text-gray-400 mt-0.5">Opens if: {{ implode('; ', $openedBy[$step->step_key] ?? ['chosen by hand']) }}</p>
                                 @endif
                                 @if($step->notes)
                                     <p class="text-[11px] text-gray-700 mt-1"><span class="material-icons text-gray-400 mr-0.5">sticky_note_2</span>{{ $step->notes }}</p>
@@ -246,6 +297,8 @@
                                         @foreach($shortcuts as $sc)
                                             @if(! empty($sc['muted']))
                                                 <span class="inline-flex items-center text-[11px] text-gray-500"><span class="material-icons text-[13px] mr-0.5">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</span>
+                                            @elseif(! empty($sc['append']))
+                                                <button type="button" @click="open('append', { template_id: '{{ $sc['append'] }}' })" class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100" style="border-radius: 2px"><span class="material-icons text-[13px] mr-1">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</button>
                                             @elseif(! empty($sc['dispatch']))
                                                 <button type="button" @click="$dispatch('open-letter', '{{ $sc['dispatch'] }}')" class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100" style="border-radius: 2px"><span class="material-icons text-[13px] mr-1">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</button>
                                             @else
@@ -254,10 +307,15 @@
                                         @endforeach
                                     </div>
                                 @endif
-                                @if($step->status !== 'pending')
+                                @if(in_array($step->status, ['done', 'skipped'], true))
                                     <p class="text-[11px] text-gray-500 mt-1">
                                         {{ $step->status === 'done' ? 'Done' : 'Skipped' }} {{ $fmt($step->completed_at) }}{{ $step->completedBy ? ' by '.$step->completedBy->name : '' }}
+                                        @if($step->status === 'skipped' && $step->branchStep)
+                                            · not needed after "{{ \Illuminate\Support\Str::limit($step->branchStep->title, 40) }}" → {{ $step->branchStep->outcome }}
+                                        @endif
                                     </p>
+                                @elseif($step->branchStep)
+                                    <p class="text-[11px] text-blue-700 mt-1">Opened by "{{ \Illuminate\Support\Str::limit($step->branchStep->title, 40) }}" → {{ $step->branchStep->outcome }}</p>
                                 @endif
                             </div>
 
@@ -272,8 +330,8 @@
                                             @endif
                                             @if($step->due_date_manual)<span class="text-gray-400">· set manually</span>@endif
                                         </div>
-                                    @elseif($step->sla_days && $base)
-                                        <div class="text-[11px] text-gray-500">{{ $step->sla_days }} {{ $step->sla_working_days ? 'working days' : 'days' }} after<br><span class="text-gray-700">{{ \Illuminate\Support\Str::limit($base->title, 40) }}</span></div>
+                                    @elseif($slaLabel !== '' && $base)
+                                        <div class="text-[11px] text-gray-500">{{ $slaLabel }} after<br><span class="text-gray-700">{{ \Illuminate\Support\Str::limit($base->title, 40) }}</span></div>
                                     @endif
                                 @elseif($step->due_date)
                                     <div class="text-[11px] text-gray-400">Due {{ $fmt($step->due_date) }}</div>
@@ -285,7 +343,20 @@
                                     <button type="button" @click='open("attach", @json($payload))' class="border border-gray-300 bg-white text-gray-700 px-2 py-1 rounded-sm text-xs flex items-center hover:bg-gray-50" title="Attach a document">
                                         <span class="material-icons text-xs">attach_file</span>
                                     </button>
-                                    @if($step->status === 'pending')
+                                    @if($step->status === 'waiting')
+                                        <form method="POST" action="{{ route('case.workflow.steps.activate', [$case->id, $step->id]) }}">
+                                            @csrf
+                                            <button type="submit" class="border border-blue-300 bg-white text-blue-700 px-2 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-blue-50" title="This step applies to the case: open it now">
+                                                <span class="material-icons text-xs mr-0.5">play_arrow</span>Open now
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ route('case.workflow.steps.skip', [$case->id, $step->id]) }}" data-confirm="Skip &quot;{{ $step->title }}&quot;? It does not apply to this case.">
+                                            @csrf
+                                            <button type="submit" class="border border-gray-300 bg-white text-gray-700 px-2 py-1 rounded-sm text-xs flex items-center hover:bg-gray-50" title="Skip (not applicable)">
+                                                <span class="material-icons text-xs">redo</span>
+                                            </button>
+                                        </form>
+                                    @elseif($step->status === 'pending')
                                         <button type="button" @click='open("complete", @json($payload))' class="bg-green-600 text-white px-2 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-green-700" title="Mark as done">
                                             <span class="material-icons text-xs mr-0.5">check</span>Done
                                         </button>
@@ -299,7 +370,8 @@
                                             </button>
                                         </form>
                                     @else
-                                        <form method="POST" action="{{ route('case.workflow.steps.reopen', [$case->id, $step->id]) }}">
+                                        <form method="POST" action="{{ route('case.workflow.steps.reopen', [$case->id, $step->id]) }}"
+                                              @if($step->outcome) data-confirm="Reopen &quot;{{ $step->title }}&quot;? Steps opened or skipped by its outcome (&quot;{{ $step->outcome }}&quot;) go back to waiting, unless they are already done." @endif>
                                             @csrf
                                             <button type="submit" class="border border-gray-300 bg-white text-gray-700 px-2 py-1 rounded-sm text-xs flex items-center hover:bg-gray-50" title="Reopen">
                                                 <span class="material-icons text-xs mr-0.5">undo</span>Reopen
@@ -319,7 +391,7 @@
         {{-- Mark step as done / attach documents (one form, the action switches) --}}
         <div class="modal-overlay" x-show="modal === 'complete' || modal === 'attach'" x-cloak @click.self="close()">
             <form method="POST" :action="modal === 'complete' ? step.complete_url : step.attach_url" enctype="multipart/form-data" class="modal-panel"
-                  x-data="{ picked: 0, linked: '' }" x-effect="if (modal && step) { picked = 0; linked = ''; const f = $el.querySelector('input[type=file]'); if (f) f.value = ''; }">
+                  x-data="{ picked: 0, linked: '', outcomeResult: '' }" x-effect="if (modal && step) { picked = 0; linked = ''; outcomeResult = ''; const f = $el.querySelector('input[type=file]'); if (f) f.value = ''; }">
                 @csrf
                 <div class="modal-header">
                     <h3 class="modal-title"><span class="material-icons" x-text="modal === 'complete' ? 'task_alt' : 'attach_file'"></span><span x-text="modal === 'complete' ? 'Mark step as done' : 'Attach document'"></span></h3>
@@ -330,12 +402,50 @@
                     <div>
                         <div class="mb-3">
                             <label class="block text-xs font-medium text-gray-700 mb-1">Date completed</label>
-                            <input type="date" name="completed_at" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="date" name="completed_at" :value="step.default_date || @js(now()->toDateString())" max="{{ now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <p class="text-[11px] text-gray-500 mt-1">Use the actual date (e.g. the date the writ was received). Deadlines that depend on this step are counted from it.</p>
                         </div>
+                        <template x-if="step.outcomes && step.outcomes.length">
+                            <div class="mb-3">
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Outcome *</label>
+                                <div class="space-y-1">
+                                    <template x-for="o in step.outcomes" :key="o.label">
+                                        <label class="flex items-center text-xs text-gray-800">
+                                            <input type="radio" name="outcome" :value="o.label" required
+                                                   @change="outcomeResult = o.result || ''; const r = $el.closest('form').querySelector('[name=judgment_result]'); if (r) r.value = o.result || step.judgment_result || ''"
+                                                   class="border-gray-300 text-blue-600 mr-2">
+                                            <span x-text="o.label"></span>
+                                        </label>
+                                    </template>
+                                </div>
+                                <p class="text-[11px] text-gray-500 mt-1">The outcome opens the steps that now apply and skips the ones that no longer do.</p>
+                            </div>
+                        </template>
+                        <template x-if="step.records_judgment">
+                            <div class="mb-3 border border-purple-200 bg-purple-50 rounded-sm p-3">
+                                <div class="text-xs font-medium text-purple-900 mb-2 flex items-center"><span class="material-icons text-sm mr-1">gavel</span>Judgment</div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Result *</label>
+                                        <select name="judgment_result" :required="!outcomeResult" x-init="$el.value = step.judgment_result || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs">
+                                            <option value="">Select...</option>
+                                            @foreach($judgmentResults as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Court *</label>
+                                        <select name="court_level" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs">
+                                            <option value="">Select...</option>
+                                            @foreach($courtLevels as $code => $label)<option value="{{ $code }}" @selected($defaultCourtLevel === $code)>{{ $label }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-gray-600 mt-2">Date completed = date of the judgment. The Notice of Appeal deadline is counted from it: 14 days for a Subordinate Court, 1 month for the High Court or Court of Appeal. Notes are kept with the judgment.</p>
+                            </div>
+                        </template>
                         <div class="mb-3">
                             <label class="block text-xs font-medium text-gray-700 mb-1">Notes (optional)</label>
-                            <textarea name="notes" rows="2" :value="step.notes || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            <textarea name="notes" rows="2" :value="step.notes || step.judgment_notes || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
                         </div>
                     </div>
                 </template>
@@ -424,6 +534,36 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @click="close()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Change workflow</button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Add another template's steps (a stage) to the end of this workflow --}}
+        <div class="modal-overlay" x-show="modal === 'append'" x-cloak @click.self="close()">
+            <form method="POST" action="{{ route('case.workflow.append', $case->id) }}" class="modal-panel">
+                @csrf
+                <div class="modal-header">
+                    <h3 class="modal-title"><span class="material-icons">playlist_add</span>Add stage</h3>
+                    <button type="button" class="modal-close" @click="close()" aria-label="Close"><span class="material-icons">close</span></button>
+                </div>
+                <p class="text-xs text-gray-600 mb-3">Adds the steps of another template to the end of this workflow, e.g. the enforcement stage (garnishee, writ of seizure and sale, judgment debtor summons) after judgment. Steps already here are not changed.</p>
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Template *</label>
+                    <select name="workflow_template_id" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select a template...</option>
+                        @foreach($workflowTemplates as $t)
+                            <option value="{{ $t->id }}" :selected="step.template_id == '{{ $t->id }}'">{{ $templateLabel($t) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Start date</label>
+                    <input type="date" name="started_at" value="{{ now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-gray-500 mt-1">Deadlines of the new steps that count from the start use this date.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @click="close()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add stage</button>
                 </div>
             </form>
         </div>

@@ -125,6 +125,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/case/{id}/workflow/steps/{step}/attach', 'attach')->name('case.workflow.steps.attach');
         Route::delete('/case/{id}/workflow/steps/{step}/files/{file}', 'detach')->whereNumber('file')->name('case.workflow.steps.detach');
         Route::put('/case/{id}/workflow/steps/{step}', 'updateStep')->name('case.workflow.steps.update');
+        Route::post('/case/{id}/workflow/steps/{step}/activate', 'activate')->name('case.workflow.steps.activate');
+        Route::post('/case/{id}/workflow/append', 'append')->name('case.workflow.append');
+        Route::put('/case/{id}/judgment', 'judgment')->name('case.judgment.update');
     });
     Route::middleware('permission:edit-cases')->controller(\App\Http\Controllers\CaseLetterController::class)->group(function () {
         Route::post('/case/{id}/letters/engagement', 'engagement')->name('case.letters.engagement');
