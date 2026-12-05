@@ -36,7 +36,6 @@ use App\Http\Controllers\VoucherController;
 use App\Http\Controllers\WeatherController;
 use App\Http\Controllers\WeatherSettingsController;
 use App\Http\Controllers\WebhookController;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -55,7 +54,7 @@ Route::view('/', 'auth.login');
 // Inbound webhook (checked by the webhook secret, not a session).
 Route::post('/webhook/weather', [WebhookController::class, 'weather'])
     ->name('webhook.weather')
-    ->withoutMiddleware([ValidateCsrfToken::class]);
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class]);
 
 Route::middleware('auth')->group(function () {
 
