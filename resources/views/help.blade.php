@@ -130,7 +130,7 @@
                 <div class="font-semibold text-gray-800 mb-2 flex items-center"><span class="material-icons text-base text-purple-600 mr-2">business_center</span>Pengurusan / Rakan kongsi</div>
                 <ul class="list-disc ml-5 space-y-1">
                     <li>Semak amaran konflik merah sebelum kes diterima.</li>
-                    <li>Tetapkan Global Config, hari bekerja &amp; cuti umum, template kes dan template workflow.</li>
+                    <li>Tetapkan Global Config, hari bekerja &amp; cuti umum, template kes dan template workflow (Settings &gt; Template).</li>
                     <li>Urus pengguna dan role di Settings.</li>
                 </ul>
             </div>

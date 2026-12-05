@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Settings > <a href="{{ route('settings.workflow.index') }}" class="hover:underline">Workflow Templates</a> > {{ $template->name }}
+    Settings > Template > <a href="{{ route('settings.workflow.index') }}" class="hover:underline">Workflow Templates</a> > {{ $template->name }}
 @endsection
 
 @section('content')

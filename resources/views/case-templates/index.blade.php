@@ -1,13 +1,14 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Settings > Case Templates
+    Settings > Template > Case Templates
 @endsection
 
 @section('content')
 @php $roleConfig = config('legal.party_roles'); @endphp
 <div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full">
     <div class="bg-white rounded shadow-md border border-gray-300">
+        @include('partials.template-tabs')
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start gap-4">
                 <div>

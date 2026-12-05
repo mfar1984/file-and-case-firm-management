@@ -44,7 +44,7 @@ class CaseWorkflowController extends Controller
             ->findOrFail($data['workflow_template_id']);
 
         if ($template->steps->isEmpty()) {
-            return $this->back($case, "The template \"{$template->name}\" has no steps yet. Add steps in Settings > Workflow Templates first.", 'error');
+            return $this->back($case, "The template \"{$template->name}\" has no steps yet. Add steps in Settings > Template > Workflow Templates first.", 'error');
         }
 
         if ($case->workflow) {

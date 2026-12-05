@@ -224,8 +224,7 @@
     <div class="border-t border-gray-200 my-4"></div>
 
     <!-- Settings Section -->
-    {{-- Case staff without other Settings rights still see Settings for the case templates --}}
-    @if(PermissionHelper::hasAnyPermission(['view-settings', 'manage-firm-settings', 'create-cases', 'edit-cases']))
+    @if(PermissionHelper::hasAnyPermission(['view-settings', 'manage-firm-settings', 'manage-roles', 'manage-users', 'manage-system-logs']))
     <div class="category-header relative {{ $settingsActive ? 'active' : '' }}" onclick="toggleSection('settings-section')">
         <div class="px-4 py-2 flex justify-between items-center cursor-pointer relative">
             <div class="flex items-center">
@@ -272,16 +271,11 @@
             <span class="text-xs">Category</span>
         </a>
         @endif
-        @if(PermissionHelper::hasAnyPermission(['create-cases', 'edit-cases']))
-        <a href="{{ route('case-template.index') }}" class="sidebar-submenu-item {{ request()->routeIs('case-template.*') ? 'active' : '' }}">
-            <span class="material-icons text-xs mr-3">description</span>
-            <span class="text-xs">Case Templates</span>
-        </a>
-        @endif
+        {{-- Template: one page with tabs for case templates and workflow templates --}}
         @if(PermissionHelper::hasPermission('manage-firm-settings'))
-        <a href="{{ route('settings.workflow.index') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.workflow.*') ? 'active' : '' }}">
-            <span class="material-icons text-xs mr-3">checklist</span>
-            <span class="text-xs">Workflow Templates</span>
+        <a href="{{ route('case-template.index') }}" class="sidebar-submenu-item {{ request()->routeIs('case-template.*') || request()->routeIs('settings.workflow.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">description</span>
+            <span class="text-xs">Template</span>
         </a>
         @endif
         @if(PermissionHelper::hasPermission('manage-system-logs'))

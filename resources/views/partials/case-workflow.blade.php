@@ -522,7 +522,7 @@
                     <h3 class="modal-title"><span class="material-icons">swap_horiz</span>Change workflow</h3>
                     <button type="button" class="modal-close" @click="close()" aria-label="Close"><span class="material-icons">close</span></button>
                 </div>
-                <p class="text-xs text-gray-600 mb-3">Load another template from Settings &gt; Workflow Templates. Current: <span class="font-medium text-gray-800">{{ $workflow->name }}</span></p>
+                <p class="text-xs text-gray-600 mb-3">Load another template from Settings &gt; Template &gt; Workflow Templates. Current: <span class="font-medium text-gray-800">{{ $workflow->name }}</span></p>
                 <div class="mb-3">
                     <label class="block text-xs font-medium text-gray-700 mb-1">Workflow template *</label>
                     <select name="workflow_template_id" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">

@@ -759,8 +759,26 @@
         }
     }
 }">
+    @php
+        // One tab per list. The hash (#file-types) keeps the tab across the reload after a save.
+        $categoryTabs = [
+        ['id' => 'case-types', 'label' => 'Type of Case', 'icon' => 'gavel'],
+        ['id' => 'expense-categories', 'label' => 'Expense Categories', 'icon' => 'receipt_long'],
+        ['id' => 'section-types', 'label' => 'Section Types', 'icon' => 'account_tree'],
+        ['id' => 'tax-categories', 'label' => 'Tax Category', 'icon' => 'percent'],
+        ['id' => 'case-statuses', 'label' => 'Category Status', 'icon' => 'flag'],
+        ['id' => 'file-types', 'label' => 'File Type', 'icon' => 'folder'],
+        ['id' => 'specializations', 'label' => 'Specialization', 'icon' => 'workspace_premium'],
+        ['id' => 'event-statuses', 'label' => 'Event Status', 'icon' => 'event'],
+        ['id' => 'payees', 'label' => 'Payee List', 'icon' => 'payments'],
+        ['id' => 'agencies', 'label' => 'Agency', 'icon' => 'apartment'],
+        ];
+    @endphp
+    <div x-data="hashTabs(@js(array_column($categoryTabs, 'id')))">
+    <div class="bg-white rounded shadow-md border border-gray-300">
+        @include('partials.tab-nav', ['tabs' => $categoryTabs, 'label' => 'Categories'])
     <!-- Type of Case Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mb-6">
+    <div x-show="tab === 'case-types'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mb-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -1020,7 +1038,7 @@
     </div>
 
     <!-- Expense Categories Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6 mb-6">
+    <div x-show="tab === 'expense-categories'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6 mb-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -1268,7 +1286,7 @@
     </div>
 
     <!-- Section Type Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6 mb-6">
+    <div x-show="tab === 'section-types'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6 mb-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -1707,7 +1725,7 @@
     </div>
 
     <!-- Tax Category Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mb-6">
+    <div x-show="tab === 'tax-categories'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mb-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -1876,7 +1894,7 @@
 
 
     <!-- Category Status Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div x-show="tab === 'case-statuses'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -2173,7 +2191,7 @@
     </div>
 
     <!-- File Type Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6">
+    <div x-show="tab === 'file-types'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -2728,7 +2746,7 @@
     </div>
 
     <!-- Specialization Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6">
+    <div x-show="tab === 'specializations'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -2903,7 +2921,7 @@
     </div>
 
     <!-- Event Status Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6">
+    <div x-show="tab === 'event-statuses'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -3097,7 +3115,7 @@
     </div>
 
     <!-- Payee List Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6">
+    <div x-show="tab === 'payees'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
                 <div class="mb-4 md:mb-0">
@@ -3297,7 +3315,7 @@
     </div>
 
     <!-- Agency Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300 mt-6" x-data="{
+    <div x-show="tab === 'agencies'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mt-6" x-data="{
         showAgencyModal: false,
         showEditAgencyModal: false,
         showBulkAgencyModal: false,
@@ -4178,9 +4196,21 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
             </form>
         </div>
     </div>
+    </div>{{-- tabs card --}}
+    </div>{{-- hashTabs --}}
 </div>
 
 <script>
+// The table body of a Category tab, found by the tab's heading.
+function categorySectionTbody(title) {
+    for (const h of document.querySelectorAll('[role=tabpanel] h1, [role=tabpanel] h2')) {
+        if (h.textContent.trim() === title) {
+            return h.closest('[role=tabpanel]').querySelector('table tbody');
+        }
+    }
+    return null;
+}
+
 function submitTypeForm() {
     const formData = new FormData();
     formData.append('code', this.typeForm.code);
@@ -6020,10 +6050,11 @@ let allPayees = [];
 let filteredPayees = [];
 
 function initializePaginationPayee() {
-    const payeeTables = document.querySelectorAll('.bg-white.rounded.shadow-md.border.border-gray-300 table tbody');
-    if (payeeTables.length < 7) return;
+    // Found by its heading: counting tables by position picked the Specialization table.
+    const payeeTbody = categorySectionTbody('Payee List');
+    if (!payeeTbody) return;
 
-    const payeeRows = payeeTables[6].querySelectorAll('tr'); // Payee List is index 6
+    const payeeRows = payeeTbody.querySelectorAll('tr');
     allPayees = Array.from(payeeRows).map((row, index) => ({
         id: index,
         element: row,
@@ -6156,10 +6187,10 @@ function goToPagePayee(page) {
 /*
 function initializePaginationAgency() {
     // Agency section is the last table (index 6 - after Types, Status, FileType, Specialization, EventStatus, ExpenseCategory, Payee)
-    const allTables = document.querySelectorAll('.bg-white.rounded.shadow-md.border.border-gray-300 table tbody');
-    if (allTables.length < 8) return; // Need at least 8 tables
+    // Found by its heading: counting tables by position picked the Event Status table.
+    const agencyTbody = categorySectionTbody('Agency');
+    if (!agencyTbody) return;
 
-    const agencyTbody = allTables[7]; // Agency is the 8th table (index 7)
     const agencyRows = agencyTbody.querySelectorAll('tr');
 
     allAgencies = Array.from(agencyRows).map((row, index) => ({

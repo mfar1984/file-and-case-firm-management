@@ -19,37 +19,13 @@
         ['id' => 'opening-balance', 'label' => 'Opening Balance', 'icon' => 'account_balance', 'show' => true],
     ])->where('show', true)->values();
 @endphp
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full space-y-6"
-     x-data="{
-        tab: @js($settingsTabs->first()['id']),
-        ids: @js($settingsTabs->pluck('id')),
-        init() {
-            this.fromHash();
-            window.addEventListener('hashchange', () => this.fromHash());
-        },
-        fromHash() {
-            const id = window.location.hash.slice(1);
-            if (this.ids.includes(id)) this.tab = id;
-        },
-        go(id) {
-            this.tab = id;
-            history.replaceState(null, '', '#' + id);
-        }
-     }">
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full" x-data="hashTabs(@js($settingsTabs->pluck('id')))">
+    {{-- Tabs and the open section form one card. --}}
     <div class="bg-white rounded shadow-md border border-gray-300">
-        <nav class="flex flex-wrap" role="tablist" aria-label="Global settings">
-            @foreach($settingsTabs as $t)
-                <button type="button" role="tab" class="no-override flex items-center whitespace-nowrap px-4 py-3 text-xs font-medium border-b-2 -mb-px"
-                        :class="tab === @js($t['id']) ? 'border-blue-600 text-blue-700 bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-800 hover:bg-gray-50'"
-                        :aria-selected="tab === @js($t['id'])" @click="go(@js($t['id']))">
-                    <span class="material-icons text-sm mr-1.5">{{ $t['icon'] }}</span>{{ $t['label'] }}
-                </button>
-            @endforeach
-        </nav>
-    </div>
+        @include('partials.tab-nav', ['tabs' => $settingsTabs, 'label' => 'Global settings'])
 
     <!-- Firm Information Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'firm'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'firm'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-blue-600">business</span>
@@ -233,7 +209,7 @@
 
     @can('manage-system-settings')
     <!-- System Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'system'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'system'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-green-600">settings</span>
@@ -430,13 +406,13 @@
     </div>
     @endcan
 
-    <div x-show="tab === 'working-days'" x-cloak role="tabpanel">
+    <div x-show="tab === 'working-days'" x-cloak role="tabpanel" class="[&>div]:border-0 [&>div]:shadow-none [&>div]:rounded-none">
         @include('settings.partials.working-calendar')
     </div>
 
     @can('manage-email-settings')
     <!-- Email Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'email'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'email'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-purple-600">email</span>
@@ -601,7 +577,7 @@
 
     @can('manage-weather-settings')
     <!-- Weather Settings Section -->
-    <div id="weather-settings" class="bg-white rounded shadow-md border border-gray-300 scroll-mt-4" x-show="tab === 'weather-settings'" x-cloak role="tabpanel">
+    <div id="weather-settings" class="bg-white rounded-b scroll-mt-4" x-show="tab === 'weather-settings'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-blue-600">wb_sunny</span>
@@ -842,7 +818,7 @@
 
     @can('manage-security-settings')
     <!-- Security Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'security'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'security'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-red-600">security</span>
@@ -1004,7 +980,7 @@
 
     @can('manage-security-settings')
     <!-- API Security Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'api-security'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'api-security'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-green-600">api</span>
@@ -1216,7 +1192,7 @@
     @endcan
 
     <!-- Opening Balance Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'opening-balance'" x-cloak role="tabpanel">
+    <div class="bg-white rounded-b" x-show="tab === 'opening-balance'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center justify-between">
                 <div class="flex items-center">
@@ -1334,6 +1310,7 @@
 
         </div>
     </div>
+    </div>{{-- tabs card --}}
 </div>
 
 <!-- Add Opening Balance Modal -->

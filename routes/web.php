@@ -95,7 +95,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/case', [CaseController::class, 'index'])->middleware('permission:view-cases')->name('case.index');
     Route::get('/case/create', [CaseController::class, 'create'])->middleware('permission:create-cases')->name('case.create');
     Route::post('/case', [CaseController::class, 'store'])->middleware('permission:create-cases')->name('case.store');
-    Route::middleware('permission:create-cases|edit-cases')->controller(\App\Http\Controllers\CaseTemplateController::class)->group(function () {
+    // Managing case templates is a firm setting (partners, admin). Case staff pick a template in the Add Case form.
+    Route::middleware('permission:manage-firm-settings')->controller(\App\Http\Controllers\CaseTemplateController::class)->group(function () {
         Route::get('/case-template', 'index')->name('case-template.index');
         Route::get('/case-template/create', 'create')->name('case-template.create');
         Route::post('/case-template', 'store')->name('case-template.store');

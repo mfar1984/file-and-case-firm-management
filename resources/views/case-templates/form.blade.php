@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Settings > Case Templates > {{ $template->exists ? 'Edit' : 'New' }}
+    Settings > Template > <a href="{{ route('case-template.index') }}" class="hover:underline">Case Templates</a> > {{ $template->exists ? 'Edit' : 'New' }}
 @endsection
 
 @section('content')
@@ -142,7 +142,7 @@
                                 <li class="text-[11px] text-gray-600"><span class="font-medium text-gray-800" x-text="a.title"></span><span x-show="a.hint" x-text="' - ' + a.hint"></span></li>
                             </template>
                         </ul>
-                        <p class="text-[11px] text-gray-500 mt-2">Attachment rules belong to the workflow steps (Settings &gt; Workflow Templates), so every case using this workflow follows them.</p>
+                        <p class="text-[11px] text-gray-500 mt-2">Attachment rules belong to the workflow steps (Settings &gt; Template &gt; Workflow Templates), so every case using this workflow follows them.</p>
                     </div>
                 </template>
             </div>

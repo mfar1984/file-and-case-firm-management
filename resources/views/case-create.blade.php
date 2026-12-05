@@ -351,7 +351,7 @@
                                 <option value="{{ $t->id }}" @selected($caseTemplate && $caseTemplate->id === $t->id)>{{ $t->name }}</option>
                             @endforeach
                         </select>
-                        @if(\App\Helpers\PermissionHelper::hasAnyPermission(['create-cases', 'edit-cases']))
+                        @if(\App\Helpers\PermissionHelper::hasPermission('manage-firm-settings'))
                             <a href="{{ route('case-template.index') }}" class="text-xs text-indigo-700 hover:underline">Manage templates</a>
                         @endif
                     </div>
