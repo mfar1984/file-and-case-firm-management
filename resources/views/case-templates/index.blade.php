@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Template > Case Templates
+    Settings > Case Templates
 @endsection
 
 @section('content')

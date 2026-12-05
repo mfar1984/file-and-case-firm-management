@@ -20,7 +20,7 @@
         </div>
         
         <div class="p-4 md:p-6">
-            <form action="{{ route('settings.user.store') }}" method="POST" class="space-y-0">
+            <form action="{{ route('settings.user.store') }}" method="POST" class="space-y-0" autocomplete="off">
                 @csrf
                 
                 <!-- User Information Section -->
@@ -42,7 +42,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Username *</label>
-                            <input type="text" name="username" required
+                            <input type="text" name="username" autocomplete="off" required
                                    class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                                    placeholder="e.g., ahmad_firm, siti_partner">
                             @error('username')
@@ -51,7 +51,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Email Address *</label>
-                            <input type="email" name="email" required
+                            <input type="email" name="email" autocomplete="off" required
                                    class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                                    placeholder="e.g., ahmad@firm.com">
                             @error('email')
@@ -60,7 +60,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Password *</label>
-                            <input type="password" name="password" required
+                            <input type="password" autocomplete="new-password" name="password" required
                                    class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                                    placeholder="Minimum 8 characters">
                             @error('password')
@@ -69,7 +69,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Confirm Password *</label>
-                            <input type="password" name="password_confirmation" required
+                            <input type="password" autocomplete="new-password" name="password_confirmation" required
                                    class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
                                    placeholder="Re-enter password">
                         </div>
@@ -86,6 +86,7 @@
                         Role Assignment
                     </h3>
                     <p class="text-xs text-gray-600 mb-4 ml-6">Select the roles this user should have</p>
+                    <p class="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-sm px-3 py-2 mb-4 ml-6 flex items-start"><span class="material-icons text-blue-600 text-sm mr-1.5">info</span><span>Staff logins only. A client portal login is given from the client's page (Case &gt; Client List &gt; open the client &gt; Portal Access), so the client sets their own password and only sees their own cases.</span></p>
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         @foreach($roles as $role)

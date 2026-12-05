@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Template > <a href="{{ route('settings.workflow.index') }}" class="hover:underline">Workflow Templates</a> > {{ $template->name }}
+    Settings > <a href="{{ route('settings.workflow.index') }}" class="hover:underline">Workflow Templates</a> > {{ $template->name }}
 @endsection
 
 @section('content')
@@ -15,6 +15,9 @@
         'sla_days' => $s->sla_days,
         'sla_base_step_id' => $s->sla_base_step_id,
         'is_optional' => $s->is_optional,
+        'requires_attachment' => $s->requires_attachment,
+        'attachment_hint' => $s->attachment_hint,
+        'attachment_file_type' => $s->attachment_file_type,
         'sla_working_days' => $s->sla_working_days,
         'url' => route('settings.workflow.steps.update', [$template, $s]),
     ];
@@ -55,7 +58,7 @@
         <div id="steps" class="p-4 md:p-6 scroll-mt-4">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-sm font-semibold text-gray-800">Steps ({{ $steps->count() }})</h2>
-                <button type="button" @click="open('add', { sla_base_step_id: '', is_optional: false })" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium flex items-center">
+                <button type="button" @click="open('add', { sla_base_step_id: '', is_optional: false, requires_attachment: false, attachment_file_type: '' })" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium flex items-center">
                     <span class="material-icons text-xs mr-1">add</span>Add Step
                 </button>
             </div>
@@ -78,7 +81,9 @@
                                 <td class="py-2 px-3 text-xs">
                                     <span class="font-medium text-gray-900">{{ $s->title }}</span>
                                     @if($s->is_optional)<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-600">Optional</span>@endif
+                                    @if($s->requires_attachment)<span class="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800" title="A document must be attached to mark this step done"><span class="material-icons" style="font-size:11px">attach_file</span>Attachment required</span>@endif
                                     @if($s->description)<div class="text-[11px] text-gray-500">{{ $s->description }}</div>@endif
+                                    @if($s->requires_attachment && $s->attachment_hint)<div class="text-[11px] text-amber-700">Attach: {{ $s->attachment_hint }}@if($s->attachment_file_type) ({{ $fileTypes[$s->attachment_file_type] ?? $s->attachment_file_type }})@endif</div>@endif
                                 </td>
                                 <td class="py-2 px-3 text-xs text-gray-700">
                                     @if($s->sla_days !== null)
@@ -159,11 +164,33 @@
                     <input type="checkbox" name="sla_working_days" value="1" :checked="step.sla_working_days" class="rounded-sm border-gray-300 text-blue-600 mr-2">
                     Count working days only (skip weekends and public holidays)
                 </label>
-                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA days. A due date on a weekend or public holiday moves to the next working day. Leave SLA empty for steps without a deadline.</p>
+                <p class="text-[11px] text-gray-500">Due date = start date, or the date the chosen step is marked done, plus the SLA days. A due date on a weekend or public holiday moves to the next working day (set them in <a href="{{ route('settings.global') }}#working-days" target="_blank" class="text-blue-600 hover:underline">Global Config</a>). Leave SLA empty for steps without a deadline.</p>
                 <label class="inline-flex items-center text-xs text-gray-700">
                     <input type="checkbox" name="is_optional" value="1" :checked="step.is_optional" class="rounded-sm border-gray-300 text-blue-600 mr-2">
                     Optional (only applies to some cases)
                 </label>
+                <div class="border border-gray-200 rounded-sm p-3 bg-gray-50" x-data="{ get req() { return !!step.requires_attachment } }">
+                    <label class="inline-flex items-center text-xs text-gray-700 font-medium">
+                        <input type="checkbox" name="requires_attachment" value="1" :checked="step.requires_attachment" @change="step.requires_attachment = $event.target.checked" class="rounded-sm border-gray-300 text-blue-600 mr-2">
+                        Requires attachment (a document must be uploaded to mark this step done)
+                    </label>
+                    <div class="grid grid-cols-3 gap-3 mt-2" x-show="req" x-cloak>
+                        <div class="col-span-2">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">What to attach</label>
+                            <input type="text" name="attachment_hint" :disabled="!req" :value="step.attachment_hint || ''" maxlength="255" placeholder="e.g. Copy of the LOD sent + proof of delivery" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">File type</label>
+                            <select name="attachment_file_type" :disabled="!req" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="" :selected="!step.attachment_file_type">Choose when uploading</option>
+                                @foreach($fileTypes as $code => $label)
+                                    <option value="{{ $code }}" :selected="step.attachment_file_type === @js($code)">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-1">The file is saved with the case files (File Management) and linked to this step. Any step can still take attachments when this is off.</p>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" @click="modal = null">Cancel</button>

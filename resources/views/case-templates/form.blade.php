@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Template > Case Templates > {{ $template->exists ? 'Edit' : 'New' }}
+    Settings > Case Templates > {{ $template->exists ? 'Edit' : 'New' }}
 @endsection
 
 @section('content')
@@ -19,6 +19,9 @@
               clientSide: @js(old('client_side', $template->client_side ?? '')),
               clientRole: @js(old('client_role', $template->client_role ?? '')),
               initiatingDocument: @js(old('initiating_document', $template->initiating_document ?? '')),
+              workflowId: @js((string) old('workflow_template_id', $template->workflow_template_id ?? '')),
+              workflowInfo: @js($workflowAttachments),
+              get wfInfo() { return this.workflowInfo[this.workflowId] || null; },
               get sides() { return this.roleConfig[(this.sectionCode || '').toUpperCase()] || this.roleConfig['default']; },
               get roles() { return this.clientSide ? this.sides[this.clientSide].roles : []; },
               get docs() { return this.documents[this.sectionCode] || {}; },
@@ -114,7 +117,7 @@
                     <div>
                         <label class="{{ $label }}">Workflow</label>
                         @php $wf = (string) old('workflow_template_id', $template->workflow_template_id); @endphp
-                        <select name="workflow_template_id" class="{{ $input }}">
+                        <select name="workflow_template_id" x-model="workflowId" class="{{ $input }}">
                             <option value="">- Match by section and side -</option>
                             @foreach($workflowTemplates as $w)
                                 <option value="{{ $w->id }}" @selected($wf === (string) $w->id)>{{ $w->name }}</option>
@@ -123,6 +126,25 @@
                         <p class="text-[11px] text-gray-500 mt-1">Starts by itself when the case is saved.</p>
                     </div>
                 </div>
+                <template x-if="wfInfo">
+                    <div class="mt-3 border border-gray-200 bg-white rounded-sm p-3">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-medium text-gray-700">
+                                <span class="material-icons text-amber-600 align-middle" style="font-size:14px">attach_file</span>
+                                <span x-text="wfInfo.attach.length + ' of ' + wfInfo.steps + ' steps need a document attached when marked done'"></span>
+                            </p>
+                            @if(\App\Helpers\PermissionHelper::hasPermission('manage-firm-settings'))
+                                <a :href="wfInfo.url" target="_blank" class="text-[11px] text-blue-600 hover:underline">Edit steps &amp; attachment rules</a>
+                            @endif
+                        </div>
+                        <ul class="mt-2 space-y-0.5" x-show="wfInfo.attach.length">
+                            <template x-for="a in wfInfo.attach" :key="a.title">
+                                <li class="text-[11px] text-gray-600"><span class="font-medium text-gray-800" x-text="a.title"></span><span x-show="a.hint" x-text="' - ' + a.hint"></span></li>
+                            </template>
+                        </ul>
+                        <p class="text-[11px] text-gray-500 mt-2">Attachment rules belong to the workflow steps (Settings &gt; Workflow Templates), so every case using this workflow follows them.</p>
+                    </div>
+                </template>
             </div>
 
             <!-- Side -->

@@ -81,6 +81,17 @@ class CourtCase extends Model
             }
         });
 
+        // Case files are tied to the case by its number: move them along when it is renumbered
+        static::updated(function (CourtCase $case) {
+            $old = $case->getOriginal('case_number');
+            if ($case->wasChanged('case_number') && $old !== null && $old !== '' && $case->case_number) {
+                CaseFile::withoutGlobalScopes()
+                    ->where('firm_id', $case->firm_id)
+                    ->where('case_ref', $old)
+                    ->update(['case_ref' => $case->case_number]);
+            }
+        });
+
         static::creating(function ($case) {
             // Case number should be provided by controller
             // If not provided, generate a fallback

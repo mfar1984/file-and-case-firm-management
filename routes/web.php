@@ -61,6 +61,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn () => redirect()->route('overview'))
         ->middleware('verified')->name('dashboard');
 
+    // Help page (all signed-in users, including portal clients)
+    Route::view('/bantuan', 'help')->name('help');
+
     // Own profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -119,6 +122,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/case/{id}/workflow/steps/{step}/complete', 'complete')->name('case.workflow.steps.complete');
         Route::post('/case/{id}/workflow/steps/{step}/skip', 'skip')->name('case.workflow.steps.skip');
         Route::post('/case/{id}/workflow/steps/{step}/reopen', 'reopen')->name('case.workflow.steps.reopen');
+        Route::post('/case/{id}/workflow/steps/{step}/attach', 'attach')->name('case.workflow.steps.attach');
+        Route::delete('/case/{id}/workflow/steps/{step}/files/{file}', 'detach')->whereNumber('file')->name('case.workflow.steps.detach');
         Route::put('/case/{id}/workflow/steps/{step}', 'updateStep')->name('case.workflow.steps.update');
     });
     Route::middleware('permission:edit-cases')->controller(\App\Http\Controllers\CaseLetterController::class)->group(function () {
@@ -140,6 +145,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/client/{id}', [ClientController::class, 'show'])->middleware('permission:view-clients')->name('client.show');
     Route::get('/client/{id}/edit', [ClientController::class, 'edit'])->middleware('permission:edit-clients')->name('client.edit');
     Route::put('/client/{id}', [ClientController::class, 'update'])->middleware('permission:edit-clients')->name('client.update');
+    Route::post('/client/{id}/portal/{action}', [ClientController::class, 'portal'])->whereIn('action', ['grant', 'invite', 'block', 'unblock'])->middleware('permission:edit-clients')->name('client.portal');
     Route::post('/client/{id}/toggle-ban', [ClientController::class, 'toggleBan'])->middleware('permission:edit-clients')->name('client.toggle-ban');
     Route::put('/client/{id}/kyc', [\App\Http\Controllers\ClientKycController::class, 'update'])->middleware('permission:edit-clients')->name('client.kyc.update');
     Route::post('/client/{id}/kyc/documents', [\App\Http\Controllers\ClientKycController::class, 'storeDocument'])->middleware('permission:edit-clients')->name('client.kyc.documents.store');
@@ -257,7 +263,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/file-management/stats', [FileManagementController::class, 'getStats'])->middleware('permission:view-files')->name('file-management.stats');
 
     // ------------------------------------------------------------ Settings
-    Route::view('/settings/global', 'settings.global')->middleware('permission:manage-firm-settings')->name('settings.global');
+    // Global Config, including the working days (weekend + public holidays) for SLA deadlines
+    Route::middleware('permission:manage-firm-settings')->controller(\App\Http\Controllers\Settings\WorkingCalendarController::class)->group(function () {
+        Route::get('/settings/global', 'globalConfig')->name('settings.global');
+        Route::put('/settings/working-days/weekend', 'updateWeekend')->name('settings.calendar.weekend');
+        Route::post('/settings/working-days/holidays', 'storeHoliday')->name('settings.calendar.holidays.store');
+        Route::delete('/settings/working-days/holidays/{holiday}', 'destroyHoliday')->name('settings.calendar.holidays.destroy');
+    });
 
     Route::get('/settings/firm/get', [FirmSettingsController::class, 'get'])->middleware('permission:view-settings')->name('settings.firm.get');
     Route::post('/settings/firm', [FirmSettingsController::class, 'store'])->middleware('permission:manage-firm-settings')->name('settings.firm.store');
@@ -335,9 +347,6 @@ Route::middleware('auth')->group(function () {
     // Reference data (categories, statuses, file types, agencies, ...)
     Route::middleware('permission:manage-firm-settings')->controller(\App\Http\Controllers\WorkflowTemplateController::class)->group(function () {
         Route::get('/settings/workflow', 'index')->name('settings.workflow.index');
-        Route::put('/settings/workflow-calendar/weekend', 'updateWeekend')->name('settings.workflow.weekend');
-        Route::post('/settings/workflow-calendar/holidays', 'storeHoliday')->name('settings.workflow.holidays.store');
-        Route::delete('/settings/workflow-calendar/holidays/{holiday}', 'destroyHoliday')->name('settings.workflow.holidays.destroy');
         Route::post('/settings/workflow', 'store')->name('settings.workflow.store');
         Route::get('/settings/workflow/{template}', 'show')->name('settings.workflow.show');
         Route::put('/settings/workflow/{template}', 'update')->name('settings.workflow.update');

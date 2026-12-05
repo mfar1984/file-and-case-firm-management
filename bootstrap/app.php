@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\FirmScope::class,
             \App\Http\Middleware\FirmSwitchDetection::class,
+            \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
 
         // Apply Dynamic CORS middleware to API routes

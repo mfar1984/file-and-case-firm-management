@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -13,12 +14,13 @@ class CaseWorkflowStep extends Model
 
     protected $fillable = [
         'case_workflow_id', 'firm_id', 'stage', 'title', 'description', 'sla_days', 'sla_working_days', 'sla_base_step_id',
-        'is_optional', 'sort_order', 'status', 'due_date', 'due_date_manual', 'completed_at', 'completed_by',
+        'is_optional', 'requires_attachment', 'attachment_hint', 'attachment_file_type', 'sort_order', 'status', 'due_date', 'due_date_manual', 'completed_at', 'completed_by',
         'notes', 'reminded_at', 'overdue_notified_at',
     ];
 
     protected $casts = [
         'is_optional' => 'boolean',
+        'requires_attachment' => 'boolean',
         'sla_working_days' => 'boolean',
         'due_date_manual' => 'boolean',
         'sla_days' => 'integer',
@@ -41,6 +43,18 @@ class CaseWorkflowStep extends Model
     public function completedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'completed_by');
+    }
+
+    /** Case files uploaded or linked as this step's documents. */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(CaseFile::class, 'workflow_step_id');
+    }
+
+    /** True while the step still waits for the document it asks for. */
+    public function missingAttachment(): bool
+    {
+        return $this->requires_attachment && $this->attachments->isEmpty();
     }
 
     public function isOpen(): bool

@@ -66,10 +66,6 @@
                             <p class="text-[11px] text-gray-900">{{ $client->ic_passport ?? 'N/A' }}</p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Party Type</label>
-                            <p class="text-[11px] text-gray-900">{{ ucfirst($client->party_type ?? 'N/A') }}</p>
-                        </div>
-                        <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Identity Type</label>
                             <p class="text-[11px] text-gray-900">{{ $client->identity_type ?? 'N/A' }}</p>
                         </div>
@@ -96,18 +92,105 @@
                             </span>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">User Account</label>
-                            @if($client->user)
-                                <span class="inline-block bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-[11px] font-medium">
-                                    {{ $client->user->email }}
-                                </span>
-                            @else
-                                <span class="inline-block bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-[11px] font-medium">
-                                    No User Account
-                                </span>
-                            @endif
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Portal Access</label>
+                            <a href="#portal" class="inline-block {{ $client->user ? ($client->user->is_active === false ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800') : 'bg-gray-100 text-gray-800' }} px-2 py-1 rounded-full text-[11px] font-medium">
+                                {{ $client->user ? ($client->user->is_active === false ? 'Blocked' : 'Active') : 'No access' }}
+                            </a>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            @php
+                $portalStatus = app(\App\Services\ClientPortalAccess::class)->status($client);
+                $portalBlockReason = app(\App\Services\ClientPortalAccess::class)->cannotGrantReason($client);
+                $canEditClient = \App\Helpers\PermissionHelper::hasPermission('edit-clients');
+                $linkedCases = \App\Models\CaseParty::where('client_id', $client->id)->with('case')->get()
+                    ->pluck('case')->filter()->unique('id')->sortByDesc('id');
+            @endphp
+
+            <!-- Cases -->
+            <div class="bg-gray-50 p-4 rounded-sm mb-6">
+                <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-purple-600 to-purple-700 text-white -mx-4 -mt-4">
+                    <div class="flex items-center">
+                        <span class="material-icons mr-2 text-xs">folder</span>
+                        <h2 class="text-sm font-semibold">Cases ({{ $linkedCases->count() }})</h2>
+                    </div>
+                </div>
+                <div class="p-4">
+                    @forelse($linkedCases as $linkedCase)
+                        <a href="{{ route('case.show', $linkedCase->id) }}" class="flex items-center justify-between py-1.5 border-b border-gray-100 text-xs hover:bg-white">
+                            <span><span class="font-medium text-blue-700">{{ $linkedCase->case_number }}</span> <span class="text-gray-600">{{ $linkedCase->title }}</span></span>
+                            <span class="text-gray-500">{{ $linkedCase->client_role ?: '' }}</span>
+                        </a>
+                    @empty
+                        <p class="text-xs text-gray-500">Not linked to any case yet. Add this client on a case under <em>We act for</em>.</p>
+                    @endforelse
+                </div>
+            </div>
+
+            <!-- Portal Access -->
+            <div id="portal" class="bg-gray-50 p-4 rounded-sm mb-6 scroll-mt-4">
+                <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white -mx-4 -mt-4">
+                    <div class="flex items-center">
+                        <span class="material-icons mr-2 text-xs">key</span>
+                        <h2 class="text-sm font-semibold">Portal Access</h2>
+                    </div>
+                </div>
+                <div class="p-4 text-xs text-gray-700">
+                    <p class="text-gray-500 mb-3">Optional. With portal access the client signs in to follow their own cases only. They set their own password from an emailed link; staff never see it.</p>
+                    <div class="flex flex-wrap items-center gap-3 mb-3">
+                        <span class="text-gray-600">Status:</span>
+                        @if($portalStatus === 'active')
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-800">Active</span>
+                        @elseif($portalStatus === 'blocked')
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-800">Blocked</span>
+                        @else
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700">No access</span>
+                        @endif
+                        @if($client->user)
+                            <span class="text-gray-600">Username: <strong>{{ $client->user->username }}</strong></span>
+                            <span class="text-gray-600">Email: {{ $client->user->email }}</span>
+                            <span class="text-gray-600">Password set: {{ $client->user->email_verified_at ? 'yes' : 'not yet' }}</span>
+                            @if($client->user->last_login_at)<span class="text-gray-600">Last sign-in: {{ $client->user->last_login_at->format('d M Y H:i') }}</span>@endif
+                        @endif
+                    </div>
+
+                    @if($canEditClient)
+                    <div class="flex flex-wrap gap-2">
+                        @if($portalStatus === 'none')
+                            <form method="POST" action="{{ route('client.portal', [$client->id, 'grant']) }}">
+                                @csrf
+                                <button type="submit" @disabled($portalBlockReason) class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                                    <span class="material-icons text-xs mr-1">person_add</span>Give portal access
+                                </button>
+                            </form>
+                            @if($portalBlockReason)<p class="text-xs text-amber-700 self-center">{{ $portalBlockReason }}</p>@endif
+                        @else
+                            @if($portalStatus === 'active')
+                                <form method="POST" action="{{ route('client.portal', [$client->id, 'invite']) }}">
+                                    @csrf
+                                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                                        <span class="material-icons text-xs mr-1">forward_to_inbox</span>Send password link
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('client.portal', [$client->id, 'block']) }}" data-confirm="Block portal access for {{ $client->name }}? They will be signed out and cannot sign in.">
+                                    @csrf
+                                    <button type="submit" class="border border-red-300 bg-white text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                                        <span class="material-icons text-xs mr-1">block</span>Block
+                                    </button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ route('client.portal', [$client->id, 'unblock']) }}">
+                                    @csrf
+                                    <button type="submit" class="border border-green-300 bg-white text-green-700 hover:bg-green-50 px-3 py-1.5 rounded-sm text-xs font-medium flex items-center">
+                                        <span class="material-icons text-xs mr-1">lock_open</span>Unblock
+                                    </button>
+                                </form>
+                            @endif
+                        @endif
+                    </div>
+                    @endif
                 </div>
             </div>
 

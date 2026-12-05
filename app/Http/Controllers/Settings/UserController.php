@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Firm;
+use App\Notifications\PasswordResetLink;
+use App\Support\ClientPortal;
 use Spatie\Permission\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -122,7 +126,7 @@ class UserController extends Controller
     public function edit($id)
     {
         $user = $this->findManageableUser($id)->load('roles');
-        $roles = $this->assignableRoles($user->firm_id)->get();
+        $roles = $this->assignableRoles($user->firm_id, $user)->get();
 
         // Get all firms for Super Administrator, current firm for others
         if (auth()->user()->hasRole('Super Administrator')) {
@@ -178,14 +182,20 @@ class UserController extends Controller
                 $userData['email_verified_at'] = null;
             }
 
+            $oldEmail = $user->email;
             $user->update($userData);
+            if (mb_strtolower((string) $oldEmail) !== mb_strtolower((string) $user->email)) {
+                // A reset link sent to the old address must not work any more.
+                DB::table('password_reset_tokens')->where('email', $oldEmail)->delete();
+                $user->forceFill(['portal_invited_at' => null])->save();
+            }
 
             // Handle role assignment
             if ($request->has('roles')) {
                 // Set team/firm context for Spatie Permission
                 setPermissionsTeamId($user->firm_id);
 
-                $roles = $this->assignableRoles($user->firm_id)->whereIn('id', $request->roles)->get();
+                $roles = $this->assignableRoles($user->firm_id, $user)->whereIn('id', $request->roles)->get();
                 $user->syncRoles($roles);
             } else {
                 setPermissionsTeamId($user->firm_id);
@@ -265,74 +275,75 @@ class UserController extends Controller
         }
     }
 
+    /**
+     * Email the user a link to choose a new password. No password is generated,
+     * shown on screen or sent by email. The old password stops working once the
+     * link has been sent.
+     */
     public function resetPassword($id)
     {
         $user = $this->findManageableUser($id);
-        $emailed = false;
-        
-        try {
-            // Generate new password
-            $newPassword = \Illuminate\Support\Str::random(10);
-            
-            $user->update([
-                'password' => Hash::make($newPassword)
-            ]);
+        $email = trim((string) $user->email);
 
-            // Send email with new password if email is configured
-            if (\App\Services\EmailConfigurationService::isEmailConfigured()) {
-                try {
-                    // Configure email settings
-                    \App\Services\EmailConfigurationService::configureEmailSettings();
-                    
-                    // Get firm name for email
-                    $firmId = session('current_firm_id') ?? auth()->user()->firm_id;
-                    $firm = \App\Models\Firm::find($firmId);
-                    $firmName = $firm ? $firm->name : 'Naeelah Firm';
+        $fail = fn (string $message, int $status = 422) => response()->json(['success' => false, 'message' => $message], $status);
 
-                    // Send email
-                    \Mail::send('emails.password-reset', [
-                        'user' => $user,
-                        'newPassword' => $newPassword,
-                        'firmName' => $firmName
-                    ], function($message) use ($user, $firmName) {
-                        $message->to($user->email, $user->name)
-                                ->subject('Password Reset - ' . $firmName);
-                    });
-                    
-                    $emailed = true;
-                    $message = 'Password reset successfully. New password has been sent to user\'s email.';
-                } catch (\Exception $e) {
-                    \Log::error('Failed to send password reset email: ' . $e->getMessage());
-                    $message = 'Password reset successfully. New password: ' . $newPassword . ' (Email notification failed)';
-                }
-            } else {
-                $message = 'Password reset successfully. New password: ' . $newPassword . ' (Email not configured)';
-            }
-
-            // Log password reset
-            activity()
-                ->performedOn($user)
-                ->causedBy(auth()->user())
-                ->withProperties([
-                    'ip' => request()->ip(),
-                    'username' => $user->username,
-                    'email' => $user->email
-                ])
-                ->log("Password reset for user {$user->username}");
-
-            // The password is only returned when it could not be emailed.
-            return response()->json(array_filter([
-                'success' => true,
-                'message' => $message,
-                'new_password' => $emailed ? null : $newPassword,
-            ], fn ($v) => $v !== null));
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to reset password: ' . $e->getMessage()
-            ], 500);
+        if ($user->is_active === false) {
+            return $fail('This login is blocked. Unblock it before sending a reset link.');
         }
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $fail('This user has no valid email address. Add one in Edit User, or set a new password there.');
+        }
+        // The reset link is matched by email only: never send one while another login shares the address.
+        if (User::whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->whereKeyNot($user->id)->exists()) {
+            return $fail('Another login uses this email address, so a reset link cannot be sent safely. Change the email in Edit User first.');
+        }
+        if (! \App\Services\EmailConfigurationService::isEmailConfigured()) {
+            return $fail('Email is not set up yet (Settings > Global Config > Email). Set it up, or set a new password in Edit User.');
+        }
+
+        try {
+            \App\Services\EmailConfigurationService::configureEmailSettings();
+            $token = Password::broker()->createToken($user);
+            // Using the emailed link also confirms the email (NewPasswordController),
+            // so a user whose email was never verified can sign in afterwards.
+            $user->forceFill(['portal_invited_at' => now()])->save();
+            $firmName = (string) optional(Firm::find($user->firm_id))->name;
+            $user->notify(new PasswordResetLink($token, $firmName));
+        } catch (\Throwable $e) {
+            \Log::error('Password reset link failed: ' . $e->getMessage(), ['user_id' => $user->id]);
+
+            return $fail('The email could not be sent. Check the email settings and try again. The password was not changed.', 500);
+        }
+
+        // Only now that the link is on its way: the old password, "remember me" and
+        // every open session of this user stop working.
+        $user->forceFill([
+            'password' => Hash::make(Str::random(64)),
+            'remember_token' => Str::random(60),
+        ])->save();
+        $signedOut = 0;
+        if (config('session.driver') === 'database') {
+            $signedOut = DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', request()->hasSession() ? request()->session()->getId() : '')
+                ->delete();
+        }
+
+        activity()
+            ->performedOn($user)
+            ->causedBy(auth()->user())
+            ->withProperties([
+                'ip' => request()->ip(),
+                'username' => $user->username,
+                'email' => $user->email,
+            ])
+            ->log("Password reset link sent to user {$user->username}");
+
+        return response()->json([
+            'success' => true,
+            'message' => "A link to set a new password was sent to {$email}. The old password no longer works"
+                . ($signedOut ? " and the user was signed out ({$signedOut} session" . ($signedOut > 1 ? 's' : '') . ').' : '.'),
+        ]);
     }
 
     public function verifyEmail($id)
@@ -407,10 +418,17 @@ class UserController extends Controller
      * that firm's own roles. Super Administrator is never assignable here
      * except by a Super Administrator.
      */
-    private function assignableRoles(?int $firmId = null)
+    /**
+     * Roles staff may give here. The client portal role is given from the client's
+     * page (with an invitation and a linked client record), so it is only listed
+     * for a user who already has it.
+     */
+    private function assignableRoles(?int $firmId = null, ?User $keepFor = null)
     {
         $actor = auth()->user();
         $query = Role::query()->orderBy('name');
+        $kept = $keepFor ? DB::table('model_has_roles')->where('model_type', $keepFor->getMorphClass())->where('model_id', $keepFor->id)->pluck('role_id')->all() : [];
+        $query->where(fn ($q) => $q->whereRaw('LOWER(name) <> ?', [mb_strtolower(ClientPortal::ROLE)])->orWhereIn('id', $kept));
 
         if (! $actor->isSuperAdmin()) {
             $firmId = $this->actorFirmId();

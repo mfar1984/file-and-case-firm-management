@@ -2,14 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CaseWorkflow;
-use App\Models\PublicHoliday;
 use App\Models\SectionType;
 use App\Models\WorkflowTemplate;
 use App\Models\WorkflowTemplateStep;
 use App\Scopes\FirmScope;
-use App\Services\WorkflowService;
-use App\Services\WorkingCalendar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,66 +19,8 @@ class WorkflowTemplateController extends Controller
     {
         $templates = WorkflowTemplate::withCount('steps')->orderBy('sort_order')->orderBy('name')->get();
         $sections = $this->sections();
-        $firmId = $this->firmId();
-        $weekend = WorkingCalendar::parseWeekend((string) (DB::table('firms')->where('id', $firmId)->value('weekend_days') ?? '0,6'));
-        $holidays = PublicHoliday::orderBy('holiday_date')->get();
 
-        return view('settings.workflow.index', compact('templates', 'sections', 'weekend', 'holidays', 'firmId'));
-    }
-
-    /** Weekend days for SLA deadlines. */
-    public function updateWeekend(Request $request): RedirectResponse
-    {
-        $data = $request->validate(['weekend' => ['nullable', 'array'], 'weekend.*' => ['integer', 'between:0,6']]);
-        $days = array_values(array_unique(array_map('intval', $data['weekend'] ?? [])));
-        abort_if(count($days) >= 7, 422, 'At least one working day is needed.');
-        $firmId = $this->firmId() ?? abort(422, 'Select a firm first.');
-
-        DB::table('firms')->where('id', $firmId)->update(['weekend_days' => implode(',', $days)]);
-        $this->recalculateOpenWorkflows($firmId);
-
-        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Weekend days saved. Open deadlines were recalculated.');
-    }
-
-    public function storeHoliday(Request $request): RedirectResponse
-    {
-        $firmId = $this->firmId() ?? abort(422, 'Select a firm first.');
-        $data = $request->validate([
-            'holiday_date' => ['required', 'date', Rule::unique('public_holidays')->where('firm_id', $firmId)],
-            'name' => ['required', 'string', 'max:255'],
-        ], ['holiday_date.unique' => 'There is already a holiday on that date.']);
-
-        PublicHoliday::create($data + ['firm_id' => $firmId]);
-        $this->recalculateOpenWorkflows($firmId);
-
-        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Public holiday added. Open deadlines were recalculated.');
-    }
-
-    public function destroyHoliday(PublicHoliday $holiday): RedirectResponse
-    {
-        $firmId = $holiday->firm_id;
-        $holiday->delete();
-        $this->recalculateOpenWorkflows($firmId);
-
-        return redirect()->to(route('settings.workflow.index').'#calendar')->with('success', 'Public holiday removed. Open deadlines were recalculated.');
-    }
-
-    private function recalculateOpenWorkflows(int $firmId): void
-    {
-        WorkingCalendar::forget($firmId);
-        $service = app(WorkflowService::class);
-        CaseWorkflow::withoutGlobalScope(FirmScope::class)
-            ->where('firm_id', $firmId)
-            ->whereNull('completed_at')
-            ->get()
-            ->each(fn ($wf) => $service->recalculate($wf));
-    }
-
-    private function firmId(): ?int
-    {
-        $id = session('current_firm_id') ?? auth()->user()->firm_id;
-
-        return $id ? (int) $id : null;
+        return view('settings.workflow.index', compact('templates', 'sections'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -98,8 +36,9 @@ class WorkflowTemplateController extends Controller
     {
         $template->load('steps.baseStep');
         $sections = $this->sections();
+        $fileTypes = self::fileTypes($template->firm_id);
 
-        return view('settings.workflow.show', compact('template', 'sections'));
+        return view('settings.workflow.show', compact('template', 'sections', 'fileTypes'));
     }
 
     public function update(Request $request, WorkflowTemplate $template): RedirectResponse
@@ -197,8 +136,20 @@ class WorkflowTemplateController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'section_code' => ['nullable', 'string', 'max:20'],
             'client_role' => ['nullable', 'string', 'max:100'],
+            'client_side' => ['nullable', Rule::in(['applicant', 'respondent'])],
             'description' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ]) + ['client_side' => null];
+    }
+
+    /** A firm's active file types, code => label (used for step attachments). */
+    public static function fileTypes(?int $firmId): array
+    {
+        return \App\Models\FileType::withoutGlobalScope(FirmScope::class)
+            ->where('firm_id', $firmId)
+            ->where('status', 'active')
+            ->orderBy('description')
+            ->pluck('description', 'code')
+            ->all();
     }
 
     private function validateStep(Request $request, WorkflowTemplate $template, ?WorkflowTemplateStep $step = null): array
@@ -213,9 +164,14 @@ class WorkflowTemplateController extends Controller
                 Rule::exists('workflow_template_steps', 'id')->where('workflow_template_id', $template->id),
                 Rule::notIn(array_filter([$step?->id])),
             ],
+            'attachment_hint' => ['nullable', 'string', 'max:255'],
+            'attachment_file_type' => ['nullable', 'string', Rule::in(array_keys(self::fileTypes($template->firm_id)))],
         ]);
         $data['is_optional'] = $request->boolean('is_optional');
         $data['sla_working_days'] = $request->boolean('sla_working_days');
+        $data['requires_attachment'] = $request->boolean('requires_attachment');
+        $data['attachment_hint'] = $data['requires_attachment'] ? ($data['attachment_hint'] ?? null) : null;
+        $data['attachment_file_type'] = $data['requires_attachment'] ? ($data['attachment_file_type'] ?? null) : null;
         if (! isset($data['sla_days'])) {
             $data['sla_days'] = null;
             $data['sla_base_step_id'] = null;

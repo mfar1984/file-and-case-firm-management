@@ -123,7 +123,7 @@ export function appConfirm(message, opts = {}) {
             resolve(answer);
         };
         const onKey = (e) => {
-            if (e.key === 'Escape') { e.preventDefault(); done(false); }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } // Escape closes only this dialog, not the modal under it
         };
 
         overlay.addEventListener('click', (e) => {

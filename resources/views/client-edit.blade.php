@@ -76,7 +76,6 @@
                     'Zambia', 'Zimbabwe'
                 ],
                 activePersonalTab: 'identity',
-                partyType: {{ Js::from($client->party_type ?? '') }},
                 identityType: {{ Js::from($client->identity_type ?? '') }},
                 identityNumber: {{ Js::from($client->ic_passport ?? '') }},
                 name: {{ Js::from($client->name ?? '') }},
@@ -113,46 +112,14 @@
                 @csrf
                 @method('PUT')
                 
-                <!-- Party Type Section -->
-                <div class="bg-gray-50 p-4 rounded-sm mb-6">
-                    <h3 class="text-sm font-semibold text-gray-700 mb-1 flex items-center">
-                        <span class="material-icons text-blue-600 text-base mr-2">category</span>
-                        Party Type *
-                    </h3>
-                    <p class="text-xs text-gray-600 mb-4 ml-6">Select the type of party for this client</p>
-                    
-                    <!-- Tab Design -->
-                    <div class="flex bg-white rounded-sm border border-gray-200 p-1 @error('party_type') border-red-500 @enderror">
-                        <button 
-                            type="button"
-                            @click="partyType = 'applicant'"
-                            :class="partyType === 'applicant' 
-                                ? 'bg-blue-600 text-white shadow-sm' 
-                                : 'bg-transparent text-gray-600 hover:bg-gray-50'"
-                            class="flex-1 py-2 px-4 text-xs font-medium rounded-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
-                        >
-                            <span class="material-icons text-sm mr-2">person_add</span>
-                            Applicant
-                        </button>
-                        <button 
-                            type="button"
-                            @click="partyType = 'respondent'"
-                            :class="partyType === 'respondent' 
-                                ? 'bg-blue-600 text-white shadow-sm' 
-                                : 'bg-transparent text-gray-600 hover:bg-gray-50'"
-                            class="flex-1 py-2 px-4 text-xs font-medium rounded-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
-                        >
-                            <span class="material-icons text-sm mr-2">gavel</span>
-                            Respondent
-                        </button>
+                <!-- What a client is -->
+                <div class="bg-blue-50 border border-blue-200 p-3 rounded-sm mb-6 text-xs text-blue-900 flex items-start">
+                    <span class="material-icons text-blue-600 text-base mr-2">info</span>
+                    <div>
+                        A <strong>client</strong> is a customer of the firm (KYC, client account, letters). Whether they are the applicant or the respondent is chosen on each case,
+                        under <em>We act for</em>. Opposing parties are not registered here: they are typed in on the case.
+                        <a href="{{ route('help') }}" target="_blank" class="text-blue-600 hover:underline whitespace-nowrap">Learn more</a>
                     </div>
-                    
-                    <!-- Hidden input for form submission -->
-                    <input type="hidden" name="party_type" x-model="partyType" required>
-                    
-                    @error('party_type')
-                        <p class="text-red-500 text-xs mt-2">{{ $message }}</p>
-                    @enderror
                 </div>
 
                 <!-- SPACER -->
@@ -439,7 +406,7 @@
                     <button 
                         type="submit" 
                         class="w-full md:w-auto px-3 py-1.5 bg-blue-600 text-white rounded-sm text-xs font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                        :disabled="!partyType || !identityType || !identityNumber || !name || !gender || !nationality || !race || !addresses.length || !addresses[0].state"
+                        :disabled="!identityType || !identityNumber || !name || !gender || !nationality || !race || !addresses.length || !addresses[0].state"
                     >
                         Update Client
                     </button>

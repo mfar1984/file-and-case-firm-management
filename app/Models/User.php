@@ -41,6 +41,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'last_login_at',
         'email_verified_at',
         'firm_id',
+        'is_active',
+        'portal_invited_at',
     ];
 
     /**
@@ -63,6 +65,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'portal_invited_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
     }

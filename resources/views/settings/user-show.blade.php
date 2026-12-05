@@ -176,13 +176,13 @@
                                 <span class="material-icons text-xs mr-1">edit</span>
                                 Edit User
                             </a>
-                            <button onclick="resetPassword({{ $user->id }})" 
+                            <button onclick="resetPassword({{ $user->id }}, this)" 
                                     class="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1.5 rounded text-xs font-medium flex items-center justify-center">
                                 <span class="material-icons text-xs mr-1">lock_reset</span>
                                 Reset Password
                             </button>
                             @if(!$user->email_verified_at)
-                            <button onclick="verifyEmail({{ $user->id }})" 
+                            <button onclick="verifyEmail({{ $user->id }}, this)" 
                                     class="w-full bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-xs font-medium flex items-center justify-center">
                                 <span class="material-icons text-xs mr-1">verified</span>
                                 Verify Email
@@ -229,10 +229,9 @@
 </div>
 
 <script>
-async function resetPassword(userId) {
-    if (await appConfirm('Are you sure you want to reset the password for this user? A new password will be generated.')) {
+async function resetPassword(userId, button) {
+    if (await appConfirm('Are you sure you want to reset the password for this user? An email with a link to choose a new password will be sent to the user, and the old password will stop working.')) {
         // Show loading state
-        const button = event.target;
         const originalText = button.innerHTML;
         button.innerHTML = '<span class="material-icons text-xs mr-1">hourglass_empty</span>Processing...';
         button.disabled = true;
@@ -248,20 +247,14 @@ async function resetPassword(userId) {
         .then(response => response.json())
         .then(async data => {
             if (data.success) {
-                if (data.new_password) {
-                    await appMessage(`New password: ${data.new_password}\n\nCopy it now and give it to the user. It will not be shown again.`, { title: 'Password reset' });
-                } else {
-                    notify(data.message, 'success');
-                }
-                // Refresh page to show updated status
-                location.reload();
+                notify(data.message, 'success');
             } else {
-                alert('Failed to reset password: ' + data.message);
+                await appMessage(data.message || 'Failed to send the reset link.', { title: 'Password not reset' });
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('Failed to reset password. Please try again.');
+            appMessage('Failed to send the reset link. Please try again.', { title: 'Password not reset' });
         })
         .finally(() => {
             // Restore button state
@@ -271,10 +264,9 @@ async function resetPassword(userId) {
     }
 }
 
-async function verifyEmail(userId) {
+async function verifyEmail(userId, button) {
     if (await appConfirm('Are you sure you want to mark this user\'s email as verified?')) {
         // Show loading state
-        const button = event.target;
         const originalText = button.innerHTML;
         button.innerHTML = '<span class="material-icons text-xs mr-1">hourglass_empty</span>Processing...';
         button.disabled = true;

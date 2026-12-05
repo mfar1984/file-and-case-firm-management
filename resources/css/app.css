@@ -233,11 +233,12 @@ body {
         border-radius: 2px !important;
     }
 
-    /* Card elements */
+    /* Card elements. Pills, avatars and toggle switches (rounded-full) stay round:
+       without this, Tailwind's after: variant of this rule squared the toggle knobs. */
     .card,
     [class*="card"],
-    .bg-white[class*="rounded"],
-    .bg-gray-50[class*="rounded"]:not(.sidebar-submenu-item) {
+    .bg-white[class*="rounded"]:not([class*="rounded-full"]),
+    .bg-gray-50[class*="rounded"]:not(.sidebar-submenu-item):not([class*="rounded-full"]) {
         border-radius: 2px !important;
     }
 

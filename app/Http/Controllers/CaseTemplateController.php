@@ -129,7 +129,14 @@ class CaseTemplateController extends Controller
             'sectionTypes' => $sectionTypes,
             'caseTypes' => CaseType::active()->orderBy('description')->get(['id', 'code', 'description']),
             'documentsBySection' => $documents,
-            'workflowTemplates' => WorkflowTemplate::active()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'section_code']),
+            'workflowTemplates' => $workflows = WorkflowTemplate::active()->with('steps')->orderBy('sort_order')->orderBy('name')->get(),
+            // Per workflow: the steps that ask for a document, shown under the Workflow field
+            'workflowAttachments' => $workflows->mapWithKeys(fn ($w) => [$w->id => [
+                'steps' => $w->steps->count(),
+                'url' => route('settings.workflow.show', $w->id),
+                'attach' => $w->steps->where('requires_attachment', true)
+                    ->map(fn ($s) => ['title' => $s->title, 'hint' => $s->attachment_hint])->values(),
+            ]]),
             'roleConfig' => config('legal.party_roles'),
             'jurisdictions' => self::JURISDICTIONS,
             'priorities' => self::PRIORITIES,

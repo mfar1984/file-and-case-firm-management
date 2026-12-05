@@ -49,8 +49,19 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        // Check if user's email is verified
         $user = Auth::user();
+
+        // Blocked logins (e.g. client portal access switched off) cannot sign in.
+        if ($user->is_active === false) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'username' => 'Your access has been blocked. Please contact the firm.',
+            ]);
+        }
+
+        // Check if user's email is verified
         if (!$user->email_verified_at) {
             Auth::logout();
             

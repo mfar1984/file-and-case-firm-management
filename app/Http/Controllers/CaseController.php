@@ -213,7 +213,7 @@ class CaseController extends Controller
 
 
         // Workflow checklist and the templates that can start one
-        $case->load(['workflow.steps.completedBy']);
+        $case->load(['workflow.steps.completedBy', 'workflow.steps.attachments']);
         $workflowTemplates = \App\Models\WorkflowTemplate::withoutGlobalScope(\App\Scopes\FirmScope::class)
             ->where('firm_id', $case->firm_id)
             ->active()
@@ -1248,9 +1248,11 @@ class CaseController extends Controller
             // Handle Warrant to Act PDF based on user selection
             $generateWta = $request->input('generate_wta', '0') === '1';
 
-            // Always clean up existing WTA files first
+            // Always clean up the generated WTA PDF first (exact description; never a
+            // document someone uploaded or linked to a workflow step)
             $existingWtaFiles = \App\Models\CaseFile::where('case_ref', $case->case_number)
-                ->where('description', 'LIKE', '%Warrant To Act%')
+                ->where('description', 'Warrant To Act')
+                ->whereNull('workflow_step_id')
                 ->get();
 
             foreach ($existingWtaFiles as $wtaFile) {

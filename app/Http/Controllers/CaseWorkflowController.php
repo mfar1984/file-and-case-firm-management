@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\PermissionHelper;
+use App\Models\CaseFile;
 use App\Models\CaseWorkflow;
 use App\Models\CaseWorkflowStep;
 use App\Models\CourtCase;
@@ -22,8 +24,9 @@ class CaseWorkflowController extends Controller
     public function start(Request $request, $id): RedirectResponse
     {
         $case = $this->findCase($id);
-        if ($case->workflow) {
-            return $this->back($case, 'This case already has a workflow. Remove it first to choose another one.', 'error');
+        $replace = $request->boolean('replace');
+        if ($case->workflow && ! $replace) {
+            return $this->back($case, 'This case already has a workflow. Use "Change workflow" to load another template.', 'error');
         }
 
         $data = $request->validate([
@@ -36,6 +39,16 @@ class CaseWorkflowController extends Controller
             ->active()
             ->with('steps')
             ->findOrFail($data['workflow_template_id']);
+
+        if ($template->steps->isEmpty()) {
+            return $this->back($case, "The template \"{$template->name}\" has no steps yet. Add steps in Settings > Workflow Templates first.", 'error');
+        }
+
+        if ($case->workflow) {
+            $this->workflows->replace($case, $template, Carbon::parse($data['started_at']), auth()->id(), $request->boolean('keep_finished'));
+
+            return $this->back($case, "Workflow changed to \"{$template->name}\".");
+        }
 
         $this->workflows->start($case, $template, Carbon::parse($data['started_at']), auth()->id());
 
@@ -59,7 +72,12 @@ class CaseWorkflowController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'stage' => ['nullable', 'string', 'max:150'],
             'due_date' => ['nullable', 'date'],
+            'attachment_hint' => ['nullable', 'string', 'max:255'],
         ]);
+        $data['requires_attachment'] = $request->boolean('requires_attachment');
+        if (! $data['requires_attachment']) {
+            $data['attachment_hint'] = null;
+        }
 
         $this->workflows->addStep($workflow, $data);
 
@@ -69,15 +87,54 @@ class CaseWorkflowController extends Controller
     public function complete(Request $request, $id, $stepId): RedirectResponse
     {
         [$case, $step] = $this->findStep($id, $stepId);
+        if (! $step->isOpen()) {
+            return $this->back($case, "\"{$step->title}\" is already {$step->status}.", 'error');
+        }
 
         $data = $request->validate([
             'completed_at' => ['required', 'date', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ] + $this->attachmentRules());
 
+        [$uploads, $existing] = $this->attachmentInput($request, $case, $step);
+        $hasFiles = $step->attachments()->exists();
+        if ($step->requires_attachment && ! $hasFiles && ! $uploads && ! $existing) {
+            return $this->backWithErrors($case, ['attachments' => 'This step needs a document: '.($step->attachment_hint ?: 'attach the file for this step').'.']);
+        }
+
+        $attached = $this->workflows->attach($case, $step, $uploads, $existing, $data['file_type'] ?? null, auth()->id());
+        if ($step->requires_attachment && ! $hasFiles && $attached === 0) {
+            return $this->backWithErrors($case, ['attachments' => 'The chosen file could not be attached. Please choose the document again.']);
+        }
         $this->workflows->complete($step, Carbon::parse($data['completed_at']), $data['notes'] ?? null, auth()->id());
 
         return $this->back($case, "\"{$step->title}\" marked as done.");
+    }
+
+    /** Attach documents to a step without changing its status. */
+    public function attach(Request $request, $id, $stepId): RedirectResponse
+    {
+        [$case, $step] = $this->findStep($id, $stepId);
+        $data = $request->validate($this->attachmentRules());
+
+        [$uploads, $existing] = $this->attachmentInput($request, $case, $step);
+        if (! $uploads && ! $existing) {
+            return $this->backWithErrors($case, ['attachments' => 'Choose a file to upload or a case file to link.']);
+        }
+
+        $count = $this->workflows->attach($case, $step, $uploads, $existing, $data['file_type'] ?? null, auth()->id());
+
+        return $this->back($case, $count === 1 ? "1 file attached to \"{$step->title}\"." : "{$count} files attached to \"{$step->title}\".");
+    }
+
+    /** Unlink a document from a step; the file stays in the case files. */
+    public function detach($id, $stepId, $fileId): RedirectResponse
+    {
+        [$case, $step] = $this->findStep($id, $stepId);
+        $file = $step->attachments()->findOrFail($fileId);
+        $file->update(['workflow_step_id' => null]);
+
+        return $this->back($case, "\"{$file->file_name}\" unlinked from the step. It is still in the case files.");
     }
 
     public function skip($id, $stepId): RedirectResponse
@@ -130,6 +187,46 @@ class CaseWorkflowController extends Controller
         $step->setRelation('workflow', $workflow);
 
         return [$case, $step];
+    }
+
+    /** Upload limits match File Management. */
+    private function attachmentRules(): array
+    {
+        return [
+            'attachments' => ['nullable', 'array', 'max:10'],
+            'attachments.*' => ['file', 'mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,zip,rar', 'max:10240'],
+            'existing_files' => ['nullable', 'array', 'max:20'],
+            'existing_files.*' => ['integer'],
+            'file_type' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    /**
+     * Uploaded files (only for users allowed to upload) and the ids of files
+     * of this case that can be linked to the step (not linked to another step).
+     *
+     * @return array{0: array, 1: int[]}
+     */
+    private function attachmentInput(Request $request, CourtCase $case, CaseWorkflowStep $step): array
+    {
+        $uploads = array_values(array_filter((array) $request->file('attachments', [])));
+        if ($uploads && ! PermissionHelper::hasPermission('upload-files')) {
+            abort(403, 'You do not have permission to upload files.');
+        }
+        $ids = array_values(array_filter(array_unique(array_map('intval', (array) $request->input('existing_files', [])))));
+        $existing = $ids ? CaseFile::withoutGlobalScopes()
+            ->where('firm_id', $case->firm_id)
+            ->where('case_ref', $case->case_number)
+            ->whereIn('id', $ids)
+            ->where(fn ($q) => $q->whereNull('workflow_step_id')->orWhere('workflow_step_id', $step->id))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all() : [];
+
+        return [$uploads, $existing];
+    }
+
+    private function backWithErrors(CourtCase $case, array $errors): RedirectResponse
+    {
+        return redirect()->to(route('case.show', $case->id) . '#workflow')->withErrors($errors)->with('error', reset($errors));
     }
 
     private function back(CourtCase $case, string $message, string $type = 'success'): RedirectResponse

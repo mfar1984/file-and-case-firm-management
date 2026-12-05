@@ -39,7 +39,18 @@
         }
         return $out;
     };
+    $role = mb_strtolower((string) $case->client_role);
+    $suggested = $workflowTemplates->filter(fn ($t) => $sectionCode && $t->section_code === $sectionCode)
+        ->sortBy(fn ($t) => ($case->client_side && $t->client_side === $case->client_side ? 0 : 2) + ($role !== '' && str_contains(mb_strtolower((string) $t->client_role), $role) ? 0 : 1));
+    $others = $workflowTemplates->diff($suggested);
+    $templateLabel = fn ($t) => $t->name . ($t->client_role ? ' (' . $t->client_role . ')' : '');
+    $canUpload = auth()->user()->can('upload-files');
+    $canViewFiles = auth()->user()->can('view-files');
     if ($workflow) {
+        $stepFileTypes = \App\Models\FileType::withoutGlobalScope(\App\Scopes\FirmScope::class)
+            ->where('firm_id', $case->firm_id)->where('status', 'active')->orderBy('description')->pluck('description', 'code');
+        $linkableFiles = $case->files->where('firm_id', $case->firm_id)->whereNull('workflow_step_id')->sortByDesc('created_at')
+            ->map(fn ($f) => ['id' => $f->id, 'name' => $f->file_name . ($f->description ? ' - ' . $f->description : '') . ' (' . $f->created_at->format('d M Y') . ')'])->values();
         $steps = $workflow->steps;
         $byId = $steps->keyBy('id');
         $closedCount = $steps->whereIn('status', ['done', 'skipped'])->count();
@@ -47,11 +58,6 @@
         $overdueCount = $steps->filter->isOverdue()->count();
         $dueSoonCount = $steps->filter(fn ($s) => $s->isOpen() && $s->due_date && ! $s->isOverdue() && $s->daysLeft() <= 7)->count();
         $nextStep = $steps->first(fn ($s) => $s->isOpen() && ! $s->is_optional) ?? $steps->first->isOpen();
-    } else {
-        $role = mb_strtolower((string) $case->client_role);
-        $suggested = $workflowTemplates->filter(fn ($t) => $sectionCode && $t->section_code === $sectionCode)
-            ->sortBy(fn ($t) => $role !== '' && str_contains(mb_strtolower((string) $t->client_role), $role) ? 0 : 1);
-        $others = $workflowTemplates->diff($suggested);
     }
 @endphp
 
@@ -74,6 +80,9 @@
                     <button type="button" @click="open('add')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50">
                         <span class="material-icons text-xs mr-1">add</span>Add Step
                     </button>
+                    <button type="button" @click="open('change')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50" title="Load another workflow template from Settings">
+                        <span class="material-icons text-xs mr-1">swap_horiz</span>Change Workflow
+                    </button>
                     <form method="POST" action="{{ route('case.workflow.destroy', $case->id) }}"
                           data-confirm="Remove this workflow? All checklist progress for this case will be deleted. This cannot be undone.">
                         @csrf @method('DELETE')
@@ -87,6 +96,9 @@
     </div>
 
     <div class="p-4">
+        @if($errors->has('attachments') || $errors->has('attachments.*'))
+            <div class="mb-3 px-3 py-2 bg-red-50 border border-red-200 text-xs text-red-700 rounded-sm">{{ $errors->first('attachments') ?: $errors->first('attachments.*') }}</div>
+        @endif
         @if(! $workflow)
             {{-- No workflow yet: pick a template --}}
             @if($workflowTemplates->isEmpty())
@@ -178,6 +190,11 @@
                                 'due_date' => $step->due_date_manual ? $step->due_date?->toDateString() : '',
                                 'sla' => $step->sla_days ? $step->sla_days.($step->sla_working_days ? ' working days' : ' days').' after '.($base->title ?? 'workflow start') : null,
                                 'complete_url' => route('case.workflow.steps.complete', [$case->id, $step->id]),
+                                'attach_url' => route('case.workflow.steps.attach', [$case->id, $step->id]),
+                                'requires_attachment' => $step->requires_attachment,
+                                'attachment_hint' => $step->attachment_hint,
+                                'attachment_file_type' => $step->attachment_file_type ?? '',
+                                'has_files' => $step->attachments->isNotEmpty(),
                                 'update_url' => route('case.workflow.steps.update', [$case->id, $step->id]),
                             ];
                         @endphp
@@ -189,12 +206,39 @@
                                     @if($step->is_optional)
                                         <span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-600">Optional</span>
                                     @endif
+                                    @if($step->isOpen() && $step->missingAttachment())
+                                        <span class="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800" title="{{ $step->attachment_hint }}"><span class="material-icons" style="font-size:11px">attach_file</span>Attachment required</span>
+                                    @endif
                                 </div>
                                 @if($step->description)
                                     <p class="text-[11px] text-gray-500 mt-0.5">{{ $step->description }}</p>
                                 @endif
                                 @if($step->notes)
                                     <p class="text-[11px] text-gray-700 mt-1"><span class="material-icons text-gray-400 mr-0.5">sticky_note_2</span>{{ $step->notes }}</p>
+                                @endif
+                                @if($step->requires_attachment && $step->attachment_hint && $step->status === 'pending')
+                                    <p class="text-[11px] text-amber-700 mt-0.5">Attach: {{ $step->attachment_hint }}</p>
+                                @endif
+                                @if($step->attachments->isNotEmpty())
+                                    <div class="mt-1.5 space-y-1">
+                                        @foreach($step->attachments as $att)
+                                            <div class="flex items-center gap-1.5 text-[11px]">
+                                                <span class="material-icons text-gray-400" style="font-size:13px">description</span>
+                                                @if($canViewFiles)
+                                                    <a href="{{ $fileViewUrl($att) }}" target="_blank" class="text-blue-700 hover:underline truncate max-w-xs" title="{{ $att->file_name }}">{{ $att->file_name }}</a>
+                                                @else
+                                                    <span class="text-gray-700 truncate max-w-xs">{{ $att->file_name }}</span>
+                                                @endif
+                                                <span class="text-gray-400">{{ $att->created_at->format('d M Y') }}</span>
+                                                @if($canEdit)
+                                                    <form method="POST" action="{{ route('case.workflow.steps.detach', [$case->id, $step->id, $att->id]) }}" data-confirm="Unlink &quot;{{ $att->file_name }}&quot; from this step? The file stays in the case files.">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="text-gray-400 hover:text-red-600 flex items-center" title="Unlink from step"><span class="material-icons" style="font-size:13px">link_off</span></button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
                                 @endif
                                 @php $shortcuts = $stepShortcuts($step); @endphp
                                 @if($shortcuts)
@@ -237,7 +281,10 @@
                             </div>
 
                             @if($canEdit)
-                                <div class="w-40 shrink-0 flex justify-end gap-1.5">
+                                <div class="w-48 shrink-0 flex justify-end gap-1.5">
+                                    <button type="button" @click='open("attach", @json($payload))' class="border border-gray-300 bg-white text-gray-700 px-2 py-1 rounded-sm text-xs flex items-center hover:bg-gray-50" title="Attach a document">
+                                        <span class="material-icons text-xs">attach_file</span>
+                                    </button>
                                     @if($step->status === 'pending')
                                         <button type="button" @click='open("complete", @json($payload))' class="bg-green-600 text-white px-2 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-green-700" title="Mark as done">
                                             <span class="material-icons text-xs mr-0.5">check</span>Done
@@ -269,27 +316,114 @@
     </div>
 
     @if($workflow && $canEdit)
-        {{-- Mark step as done --}}
-        <div class="modal-overlay" x-show="modal === 'complete'" x-cloak @click.self="close()">
-            <form method="POST" :action="step.complete_url" class="modal-panel">
+        {{-- Mark step as done / attach documents (one form, the action switches) --}}
+        <div class="modal-overlay" x-show="modal === 'complete' || modal === 'attach'" x-cloak @click.self="close()">
+            <form method="POST" :action="modal === 'complete' ? step.complete_url : step.attach_url" enctype="multipart/form-data" class="modal-panel"
+                  x-data="{ picked: 0, linked: '' }" x-effect="if (modal && step) { picked = 0; linked = ''; const f = $el.querySelector('input[type=file]'); if (f) f.value = ''; }">
                 @csrf
                 <div class="modal-header">
-                    <h3 class="modal-title"><span class="material-icons">task_alt</span>Mark step as done</h3>
+                    <h3 class="modal-title"><span class="material-icons" x-text="modal === 'complete' ? 'task_alt' : 'attach_file'"></span><span x-text="modal === 'complete' ? 'Mark step as done' : 'Attach document'"></span></h3>
                     <button type="button" class="modal-close" @click="close()" aria-label="Close"><span class="material-icons">close</span></button>
                 </div>
                 <p class="text-xs text-gray-800 font-medium mb-3" x-text="step.title"></p>
-                <div class="mb-3">
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Date completed</label>
-                    <input type="date" name="completed_at" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <p class="text-[11px] text-gray-500 mt-1">Use the actual date (e.g. the date the writ was received). Deadlines that depend on this step are counted from it.</p>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">Notes (optional)</label>
-                    <textarea name="notes" rows="3" :value="step.notes || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                <template x-if="modal === 'complete'">
+                    <div>
+                        <div class="mb-3">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Date completed</label>
+                            <input type="date" name="completed_at" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <p class="text-[11px] text-gray-500 mt-1">Use the actual date (e.g. the date the writ was received). Deadlines that depend on this step are counted from it.</p>
+                        </div>
+                        <div class="mb-3">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Notes (optional)</label>
+                            <textarea name="notes" rows="2" :value="step.notes || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="border rounded-sm p-3" :class="modal === 'complete' && step.requires_attachment && !step.has_files ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50'">
+                    <div class="text-xs font-medium text-gray-700 mb-1">
+                        <span x-show="modal === 'complete' && step.requires_attachment && !step.has_files">Document required *</span>
+                        <span x-show="!(modal === 'complete' && step.requires_attachment && !step.has_files)">Attachments<span x-show="modal === 'complete'"> (optional)</span></span>
+                    </div>
+                    <p class="text-[11px] text-amber-800 mb-2" x-show="step.requires_attachment && step.attachment_hint" x-text="'Attach: ' + step.attachment_hint"></p>
+                    <p class="text-[11px] text-gray-500 mb-2" x-show="step.has_files">This step already has a document. You can add more.</p>
+                    @if($canUpload)
+                        <input type="file" name="attachments[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.rar"
+                               @change="picked = $event.target.files.length"
+                               class="block w-full text-xs text-gray-700 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:rounded-sm file:text-xs file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+                        <p class="text-[11px] text-gray-500 mt-1">PDF, Word, Excel, image, ZIP or RAR, up to 10 MB each. Saved in the case files (File Management), linked to this step.</p>
+                        <div class="mt-2">
+                            <label class="block text-[11px] font-medium text-gray-700 mb-1">File type</label>
+                            <select name="file_type" class="w-full px-3 py-1.5 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">Default for this step</option>
+                                @foreach($stepFileTypes as $code => $label)
+                                    <option value="{{ $code }}" :selected="step.attachment_file_type === @js($code)">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @else
+                        <p class="text-[11px] text-gray-500">You do not have permission to upload files. You can link a file already in this case.</p>
+                    @endif
+                    @if($linkableFiles->isNotEmpty())
+                        <div class="mt-2">
+                            <label class="block text-[11px] font-medium text-gray-700 mb-1">Or link a file already in this case (e.g. a generated letter)</label>
+                            <select name="existing_files[]" x-model="linked" class="w-full px-3 py-1.5 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="">None</option>
+                                @foreach($linkableFiles as $lf)
+                                    <option value="{{ $lf['id'] }}">{{ \Illuminate\Support\Str::limit($lf['name'], 90) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @click="close()">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Mark as done</button>
+                    <button type="submit" class="btn btn-primary"
+                            :disabled="(modal === 'attach' && !picked && !linked) || (modal === 'complete' && step.requires_attachment && !step.has_files && !picked && !linked)"
+                            :class="{ 'opacity-50 cursor-not-allowed': (modal === 'attach' && !picked && !linked) || (modal === 'complete' && step.requires_attachment && !step.has_files && !picked && !linked) }"
+                            x-text="modal === 'complete' ? 'Mark as done' : 'Attach'"></button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Load another workflow template --}}
+        <div class="modal-overlay" x-show="modal === 'change'" x-cloak @click.self="close()">
+            <form method="POST" action="{{ route('case.workflow.start', $case->id) }}" class="modal-panel"
+                  data-confirm="Change this case's workflow? Open steps and due dates of the current workflow are replaced by the new template.">
+                @csrf
+                <input type="hidden" name="replace" value="1">
+                <div class="modal-header">
+                    <h3 class="modal-title"><span class="material-icons">swap_horiz</span>Change workflow</h3>
+                    <button type="button" class="modal-close" @click="close()" aria-label="Close"><span class="material-icons">close</span></button>
+                </div>
+                <p class="text-xs text-gray-600 mb-3">Load another template from Settings &gt; Workflow Templates. Current: <span class="font-medium text-gray-800">{{ $workflow->name }}</span></p>
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Workflow template *</label>
+                    <select name="workflow_template_id" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select a workflow...</option>
+                        @if($suggested->isNotEmpty())
+                            <optgroup label="Suggested for this case">
+                                @foreach($suggested as $t)<option value="{{ $t->id }}">{{ $templateLabel($t) }}</option>@endforeach
+                            </optgroup>
+                        @endif
+                        <optgroup label="{{ $suggested->isNotEmpty() ? 'Other workflows' : 'All workflows' }}">
+                            @foreach($others as $t)<option value="{{ $t->id }}">{{ $templateLabel($t) }}</option>@endforeach
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Start date</label>
+                    <input type="date" name="started_at" value="{{ $workflow->started_at?->toDateString() ?? now()->toDateString() }}" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <p class="text-[11px] text-gray-500 mt-1">SLA deadlines that count from the workflow start use this date.</p>
+                </div>
+                <label class="inline-flex items-start text-xs text-gray-700">
+                    <input type="checkbox" name="keep_finished" value="1" checked class="rounded-sm border-gray-300 text-blue-600 mr-2 mt-0.5">
+                    <span>Keep steps already done or skipped (matched by step name), with their attachments</span>
+                </label>
+                <p class="text-[11px] text-gray-500 mt-2">Files attached to steps are never deleted. They stay in the case files.</p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @click="close()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Change workflow</button>
                 </div>
             </form>
         </div>
@@ -340,9 +474,16 @@
                         @foreach($steps->pluck('stage')->filter()->unique() as $stage)<option value="{{ $stage }}">@endforeach
                     </datalist>
                 </div>
-                <div>
+                <div class="mb-3">
                     <label class="block text-xs font-medium text-gray-700 mb-1">Due date</label>
                     <input type="date" name="due_date" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div x-data="{ req: false }">
+                    <label class="inline-flex items-center text-xs text-gray-700">
+                        <input type="checkbox" name="requires_attachment" value="1" x-model="req" class="rounded-sm border-gray-300 text-blue-600 mr-2">
+                        Requires attachment to mark done
+                    </label>
+                    <input type="text" name="attachment_hint" x-show="req" :disabled="!req" x-cloak maxlength="255" placeholder="What to attach, e.g. Copy of the letter sent" class="mt-2 w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" @click="close()">Cancel</button>

@@ -33,6 +33,7 @@ class CaseFile extends Model
         'is_latest',
         'version_note',
         'uploaded_by',
+        'workflow_step_id',
     ];
 
     protected $casts = [

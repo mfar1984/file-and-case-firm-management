@@ -6,6 +6,7 @@ use App\Models\WorkflowTemplate;
 use App\Models\WorkflowTemplateStep;
 use App\Scopes\FirmScope;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Starter workflow templates, based on the firm's legal case management
@@ -17,6 +18,62 @@ use Illuminate\Support\Facades\DB;
  */
 class DefaultWorkflowTemplates
 {
+    /**
+     * Steps that ask for a document when they are marked done:
+     * step key => [file type code, what to attach].
+     */
+    public const ATTACHMENTS = [
+        'engage' => ['contract', 'Engagement Letter / Warrant to Act yang telah ditandatangani'],
+        'search' => ['evidence', 'Hasil carian SSM / Insolvensi / Tanah'],
+        'land_search' => ['evidence', 'Hasil carian tanah'],
+        'bankruptcy_search' => ['evidence', 'Hasil carian insolvensi / SSM'],
+        'lod' => ['correspondence', 'Salinan Surat Tuntutan (LOD) yang dihantar & bukti penghantaran (AR Kad / e-mel)'],
+        'file_writ' => ['court_document', 'Writ / Saman Pemula & Pernyataan Tuntutan yang dimeteraikan'],
+        'service' => ['court_document', 'Bukti penyerahan (akuan terima / AR Kad)'],
+        'aos' => ['court_document', 'Afidavit Penyampaian yang difailkan'],
+        'jid' => ['court_document', 'Penghakiman Ingkar Kehadiran (JID) yang dimeteraikan'],
+        'reply' => ['court_document', 'Jawapan kepada Pembelaan yang difailkan'],
+        'writ_received' => ['court_document', 'Salinan Writ / Saman yang diterima'],
+        'appearance' => ['court_document', 'Memorandum Kehadiran yang difailkan'],
+        'defence' => ['court_document', 'Pernyataan Pembelaan yang difailkan'],
+        'set_aside' => ['court_document', 'Permohonan mengetepikan JID yang difailkan'],
+        'judgment' => ['court_document', 'Perintah / penghakiman bermeterai'],
+        'appeal' => ['court_document', 'Notis Rayuan yang difailkan'],
+        'spa_signed' => ['contract', 'SPA & Borang 14A yang telah ditandatangani'],
+        'stamping' => ['contract', 'Sijil setem / dokumen yang telah disetem'],
+        'registration' => ['other', 'Borang yang telah didaftarkan / carian selepas pendaftaran'],
+        'ckht' => ['other', 'Akuan penerimaan e-CKHT'],
+        'loan_docs' => ['contract', 'Facility Agreement & Gadaian / Deed of Assignment yang ditandatangani'],
+        'petition' => ['court_document', 'Petisyen yang difailkan'],
+        'application' => ['court_document', 'Permohonan yang difailkan'],
+        'apply' => ['court_document', 'Permohonan Geran Probet yang difailkan'],
+        'grant' => ['court_document', 'Geran Probet'],
+        'order' => ['court_document', 'Perintah Mahkamah Syariah'],
+        'nisi' => ['court_document', 'Dekri Nisi'],
+        'absolute' => ['court_document', 'Dekri Mutlak'],
+        'distribute' => ['court_document', 'Surat Ikatan / Perintah Pembahagian'],
+        'charge' => ['court_document', 'Kertas pertuduhan'],
+        'signing' => ['contract', 'Perjanjian yang telah ditandatangani'],
+        'stamp' => ['contract', 'Perjanjian yang telah disetem'],
+        'return_docs' => ['correspondence', 'Akuan terima dokumen asal yang ditandatangani klien'],
+        'closing_letter' => ['correspondence', 'Surat Tutup Fail yang dihantar'],
+    ];
+
+    /** Step title => [file type code, what to attach], for updating existing templates. */
+    public static function attachmentsByTitle(): array
+    {
+        $byTitle = [];
+        foreach (self::definitions() as $def) {
+            foreach ($def['steps'] as [$key, , $title]) {
+                if (isset(self::ATTACHMENTS[$key])) {
+                    $byTitle[$title] = self::ATTACHMENTS[$key];
+                }
+            }
+        }
+
+        return $byTitle;
+    }
+
     private static function intake(): array
     {
         return [
@@ -181,7 +238,11 @@ class DefaultWorkflowTemplates
             return 0;
         }
 
-        return DB::transaction(function () use ($firmId) {
+        // Older migrations call this before later columns exist
+        $hasSide = Schema::hasColumn('workflow_templates', 'client_side');
+        $hasAttach = Schema::hasColumn('workflow_template_steps', 'requires_attachment');
+
+        return DB::transaction(function () use ($firmId, $hasSide, $hasAttach) {
             $count = 0;
             foreach (self::definitions() as $order => $def) {
                 $template = WorkflowTemplate::withoutGlobalScope(FirmScope::class)->create([
@@ -189,14 +250,18 @@ class DefaultWorkflowTemplates
                     'name' => $def['name'],
                     'section_code' => $def['section'],
                     'client_role' => $def['role'],
-                    'client_side' => $def['side'] ?? null,
                     'description' => $def['description'],
                     'sort_order' => ($order + 1) * 10,
-                ]);
+                ] + ($hasSide ? ['client_side' => $def['side'] ?? null] : []));
 
                 $ids = [];
                 foreach ($def['steps'] as $i => [$key, $stage, $title, $desc, $sla, $baseKey, $optional]) {
-                    $ids[$key] = WorkflowTemplateStep::create([
+                    $attach = $hasAttach ? [
+                        'requires_attachment' => isset(self::ATTACHMENTS[$key]),
+                        'attachment_file_type' => self::ATTACHMENTS[$key][0] ?? null,
+                        'attachment_hint' => self::ATTACHMENTS[$key][1] ?? null,
+                    ] : [];
+                    $ids[$key] = WorkflowTemplateStep::create($attach + [
                         'workflow_template_id' => $template->id,
                         'stage' => $stage,
                         'title' => $title,

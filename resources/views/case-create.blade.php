@@ -182,6 +182,7 @@
                 init() {
                     this.$watch('plaintiffs', () => this.queueConflictCheck(), { deep: true });
                     this.$watch('defendants', () => this.queueConflictCheck(), { deep: true });
+                    this.$watch('clientSide', () => this.queueConflictCheck());
                     if (this.plaintiffs.length || this.defendants.length) this.queueConflictCheck();
                 },
                 queueConflictCheck() {
@@ -190,8 +191,8 @@
                 },
                 async runConflictCheck() {
                     const parties = [
-                        ...this.plaintiffs.map(p => ({ name: p.name, ic: p.ic, side: 'applicant', client_id: p.client_id, ours: !!this.clientSide && this.ourSide === 'applicant' })),
-                        ...this.defendants.map(p => ({ name: p.name, ic: p.ic, side: 'respondent', client_id: p.client_id, ours: !!this.clientSide && this.ourSide === 'respondent' })),
+                        ...this.plaintiffs.map(p => ({ name: p.name, ic: p.ic, side: 'applicant', client_id: p.client_id, ours: this.clientSide ? this.ourSide === 'applicant' : null })),
+                        ...this.defendants.map(p => ({ name: p.name, ic: p.ic, side: 'respondent', client_id: p.client_id, ours: this.clientSide ? this.ourSide === 'respondent' : null })),
                     ].filter(p => p.name || p.ic);
                     if (!parties.length) { this.conflicts = null; return; }
                     this.conflictLoading = true;
@@ -599,6 +600,7 @@
                     <p class="text-xs text-gray-600 ml-6 mb-4">
                         Choose the side the firm acts for. <strong>Our clients</strong> are picked from the client list (KYC, client account and portal stay linked to them).
                         The <strong>opposing party</strong> is typed in here only and is not registered as a client.
+                        <a href="{{ route('help') }}" target="_blank" class="text-blue-600 hover:underline whitespace-nowrap">Learn more</a>
                     </p>
 
                     <!-- We act for -->

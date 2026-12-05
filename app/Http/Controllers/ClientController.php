@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\ClientAddress;
 use App\Models\Firm;
-use App\Services\UserCreationService;
+use App\Services\ClientPortalAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -56,7 +56,6 @@ class ClientController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'party_type' => 'required|in:applicant,respondent,third_party,witness',
             'identity_type' => 'required|string|max:255',
             'identity_number' => 'required|string|max:255',
             'name' => 'required|string|max:255',
@@ -86,11 +85,15 @@ class ClientController extends Controller
             'financier_bank' => 'nullable|string|max:255',
             'lawyers_parties' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
+            'portal_access' => 'nullable|boolean',
         ]);
+
+        // Optional fields may be left out of the request entirely.
+        $data += array_fill_keys(['phone', 'fax', 'mobile', 'email', 'tin_no', 'job', 'salary', 'dependent', 'family_contact_name',
+            'family_contact_phone', 'family_address', 'agent_banker', 'financier_bank', 'lawyers_parties', 'notes'], null);
 
         // Prepare client data
         $clientData = [
-            'party_type' => $data['party_type'],
             'identity_type' => $data['identity_type'],
             'ic_passport' => $data['identity_number'],
             'name' => $data['name'],
@@ -125,10 +128,6 @@ class ClientController extends Controller
             }
         }
 
-        // Auto-create user account
-        $userResult = UserCreationService::createUserForClient($clientData);
-        $clientData['user_id'] = $userResult['user']->id;
-
         // Add firm context
         $user = auth()->user();
         if ($user->hasRole('Super Administrator') && $request->has('firm_id')) {
@@ -137,38 +136,32 @@ class ClientController extends Controller
             $clientData['firm_id'] = session('current_firm_id') ?? $user->firm_id;
         }
 
-        // Create client
-        $client = Client::create($clientData);
+        // A client does not get a login automatically: portal access is optional.
+        $client = DB::transaction(function () use ($clientData, $data) {
+            $client = Client::create($clientData);
 
-        // Create addresses
-        foreach ($data['addresses'] as $index => $addressData) {
-            ClientAddress::create([
-                'client_id' => $client->id,
-                'address_line1' => $addressData['address_line1'] ?? '',
-                'address_line2' => $addressData['address_line2'] ?? '',
-                'address_line3' => $addressData['address_line3'] ?? '',
-                'postcode' => $addressData['postcode'] ?? '',
-                'city' => $addressData['city'] ?? '',
-                'state' => $addressData['state'] ?? '',
-                'country' => $addressData['country'] ?? 'Malaysia',
-                'is_primary' => $index === 0, // First address is primary
-            ]);
-        }
+            foreach ($data['addresses'] as $index => $addressData) {
+                ClientAddress::create([
+                    'client_id' => $client->id,
+                    'address_line1' => $addressData['address_line1'] ?? '',
+                    'address_line2' => $addressData['address_line2'] ?? '',
+                    'address_line3' => $addressData['address_line3'] ?? '',
+                    'postcode' => $addressData['postcode'] ?? '',
+                    'city' => $addressData['city'] ?? '',
+                    'state' => $addressData['state'] ?? '',
+                    'country' => $addressData['country'] ?? 'Malaysia',
+                    'is_primary' => $index === 0, // First address is primary
+                ]);
+            }
+
+            return $client;
+        });
 
         $message = 'Client created successfully.';
-        if (!empty($clientData['email'])) {
-            if (\App\Services\EmailConfigurationService::isEmailConfigured()) {
-                $emailSettings = \App\Services\EmailConfigurationService::getEmailSettings();
-                if ($emailSettings->notify_user_accounts) {
-                    $message .= ' Login credentials have been sent to ' . $clientData['email'] . '. Email verification link has also been sent.';
-                } else {
-                    $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . ' (Email notifications disabled). Email verification required.';
-                }
-            } else {
-                $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . ' (Email not configured). Email verification required.';
-            }
-        } else {
-            $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . '. Email verification required.';
+        $level = 'success';
+        if ($request->boolean('portal_access')) {
+            [$level, $note] = $this->grantPortal($client);
+            $message .= ' ' . $note;
         }
 
         // Log client creation
@@ -183,7 +176,7 @@ class ClientController extends Controller
             ])
             ->log("Client {$client->name} created");
 
-        return redirect()->route('client.index')->with('success', $message);
+        return redirect()->route('client.show', $client->id)->with($level, $message);
     }
 
     public function show($id)
@@ -241,7 +234,6 @@ class ClientController extends Controller
     public function update(Request $request, $id)
     {
         $data = $request->validate([
-            'party_type' => 'required|in:applicant,respondent',
             'identity_type' => 'required|string|max:255',
             'identity_number' => 'required|string|max:255',
             'name' => 'required|string|max:255',
@@ -273,6 +265,10 @@ class ClientController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        // Optional fields may be left out of the request entirely.
+        $data += array_fill_keys(['phone', 'fax', 'mobile', 'email', 'tin_no', 'job', 'salary', 'dependent', 'family_contact_name',
+            'family_contact_phone', 'family_address', 'agent_banker', 'financier_bank', 'lawyers_parties', 'notes'], null);
+
         // Process addresses
         $addresses = $request->input('addresses', []);
         
@@ -294,7 +290,6 @@ class ClientController extends Controller
             'lawyers_parties' => $data['lawyers_parties'],
             'notes' => $data['notes'],
             // New fields
-            'party_type' => $data['party_type'],
             'identity_type' => $data['identity_type'],
             'gender' => $data['gender'],
             'nationality' => $data['nationality'],
@@ -324,6 +319,25 @@ class ClientController extends Controller
 
         $client = Client::findOrFail($id);
         $client->update($clientData);
+
+        // Keep the portal login (if any) in step with the client. A new email must be
+        // confirmed again, so the client is sent a fresh set-password link there.
+        $portal = app(ClientPortalAccess::class);
+        $portalClient = $client->fresh('user');
+        $emailBefore = $portalClient->user?->email;
+        // Only logins given through Portal Access (or already in use) get a new link
+        // automatically; older auto-created logins are left for staff to decide.
+        $portalInUse = $portalClient->user
+            && ($portalClient->user->email_verified_at !== null || str_starts_with((string) $portalClient->user->notes, 'Client portal login'));
+        $portalWarning = $portal->syncFromClient($portalClient);
+        if ($portalInUse && $portalClient->user->email !== $emailBefore && $portalClient->user->is_active !== false) {
+            try {
+                $portal->sendInvite($portalClient);
+                $portalWarning = trim($portalWarning . ' A new portal link was emailed to ' . $portalClient->user->email . '.');
+            } catch (\RuntimeException $e) {
+                $portalWarning = trim($portalWarning . ' Portal email changed, but no link was sent: ' . $e->getMessage());
+            }
+        }
 
         // Delete existing addresses and create new ones
         $client->addresses()->delete();
@@ -359,7 +373,7 @@ class ClientController extends Controller
             ])
             ->log("Client {$client->name} updated");
 
-        return redirect()->route('client.show', $client->id)->with('success', 'Client updated successfully');
+        return redirect()->route('client.show', $client->id)->with('success', 'Client updated successfully' . ($portalWarning ? '. ' . $portalWarning : ''));
     }
 
     public function destroy($id)
@@ -388,7 +402,11 @@ class ClientController extends Controller
             ])
             ->log("Client {$client->name} deleted");
 
-        $client->delete();
+        DB::transaction(function () use ($client) {
+            app(ClientPortalAccess::class)->onClientDeleted($client);
+            $client->delete();
+        });
+
         return redirect()->route('client.index')->with('success', 'Client deleted successfully');
     }
 
@@ -408,6 +426,12 @@ class ClientController extends Controller
         $client->is_banned = !$client->is_banned;
         $client->save();
 
+        // A banned client cannot sign in to the portal. Unbanning leaves the portal
+        // blocked until staff unblock it on the client page.
+        if ($client->is_banned) {
+            app(ClientPortalAccess::class)->block($client);
+        }
+
         // Log the action
         activity()
             ->performedOn($client)
@@ -420,6 +444,81 @@ class ClientController extends Controller
             ])
             ->log("Client {$client->name} " . ($client->is_banned ? 'banned' : 'unbanned'));
 
-        return redirect()->back()->with('success', $client->is_banned ? 'Client banned' : 'Client unbanned');
+        return redirect()->back()->with('success', $client->is_banned
+            ? 'Client banned' . ($client->user_id ? ' and portal access blocked' : '')
+            : 'Client unbanned' . ($client->user_id && $client->user?->is_active === false ? '. Portal access is still blocked: unblock it under Portal Access if needed' : ''));
+    }
+
+    /** Portal Access actions from the client page: grant, invite, block, unblock. */
+    public function portal(Request $request, $id, string $action)
+    {
+        $client = $this->findClient($id);
+        $portal = app(ClientPortalAccess::class);
+
+        switch ($action) {
+            case 'grant':
+                [$level, $message] = $this->grantPortal($client);
+                break;
+            case 'invite':
+                try {
+                    $portal->sendInvite($client);
+                    [$level, $message] = ['success', 'A link to set the password was emailed to ' . $client->user->email . '.'];
+                } catch (\RuntimeException $e) {
+                    [$level, $message] = ['error', $e->getMessage()];
+                }
+                break;
+            case 'block':
+                $portal->block($client);
+                [$level, $message] = ['success', 'Portal access blocked. The client is signed out and cannot sign in.'];
+                break;
+            case 'unblock':
+                if ($client->is_banned) {
+                    [$level, $message] = ['error', 'Unban the client first.'];
+                    break;
+                }
+                $portal->unblock($client);
+                [$level, $message] = ['success', 'Portal access unblocked.'];
+                break;
+            default:
+                abort(404);
+        }
+
+        activity()->performedOn($client)->causedBy(auth()->user())
+            ->withProperties(['ip' => $request->ip(), 'action' => "portal_{$action}", 'result' => $level])
+            ->log("Client {$client->name}: portal {$action}");
+
+        return redirect()->route('client.show', $client->id)->with($level, $message);
+    }
+
+    /** Create the portal login and email the set-password link. Returns [level, message]. */
+    private function grantPortal(Client $client): array
+    {
+        $portal = app(ClientPortalAccess::class);
+        try {
+            $user = $portal->grant($client);
+        } catch (\RuntimeException $e) {
+            return ['error', 'Portal access not given: ' . $e->getMessage()];
+        }
+
+        try {
+            $portal->sendInvite($client);
+
+            return ['success', "Portal access given (username {$user->username}). A link to set the password was emailed to {$user->email}."];
+        } catch (\RuntimeException $e) {
+            return ['error', "Portal access given (username {$user->username}), but the invitation was not sent: " . $e->getMessage() . ' Use "Send password link" on the client page later.'];
+        }
+    }
+
+    private function findClient($id): Client
+    {
+        $user = auth()->user();
+        if ($user->hasRole('Super Administrator') && ! session('current_firm_id')) {
+            return Client::withoutFirmScope()->with('user')->findOrFail($id);
+        }
+        if ($user->hasRole('Super Administrator')) {
+            return Client::forFirm(session('current_firm_id'))->with('user')->findOrFail($id);
+        }
+
+        return Client::with('user')->findOrFail($id);
     }
 }

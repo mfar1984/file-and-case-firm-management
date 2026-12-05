@@ -211,6 +211,12 @@ class UserCreationService
         return $username;
     }
 
+    /** Unique username for a client portal login (name@client). */
+    public static function clientUsername(string $clientName): string
+    {
+        return self::generateClientUsername(Str::slug($clientName, '') !== '' ? $clientName : 'client');
+    }
+
     /**
      * Generate unique username for clients using @client format
      */

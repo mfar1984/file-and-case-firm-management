@@ -21,7 +21,6 @@
         
         <div class="p-4 md:p-6">
             <form action="{{ route('client.store') }}" method="POST" class="space-y-0" x-data="{
-                partyType: {{ Js::from(old('party_type', '')) }},
                 identityType: {{ Js::from(old('identity_type', '')) }},
                 identityNumber: {{ Js::from(old('identity_number', '')) }},
                 name: {{ Js::from(old('name', '')) }},
@@ -115,46 +114,14 @@
             }">
                 @csrf
                 
-                <!-- Party Type Section -->
-                <div class="bg-gray-50 p-4 rounded-sm mb-6">
-                    <h3 class="text-sm font-semibold text-gray-700 mb-1 flex items-center">
-                        <span class="material-icons text-blue-600 text-base mr-2">category</span>
-                        Party Type *
-                    </h3>
-                    <p class="text-xs text-gray-600 mb-4 ml-6">Select the type of party for this client</p>
-                    
-                    <!-- Tab Design -->
-                    <div class="flex bg-white rounded-sm border border-gray-200 p-1 @error('party_type') border-red-500 @enderror">
-                        <button 
-                            type="button"
-                            @click="partyType = 'applicant'"
-                            :class="partyType === 'applicant' 
-                                ? 'bg-blue-600 text-white shadow-sm' 
-                                : 'bg-transparent text-gray-600 hover:bg-gray-50'"
-                            class="flex-1 py-2 px-4 text-xs font-medium rounded-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
-                        >
-                            <span class="material-icons text-sm mr-2">person_add</span>
-                            Applicant
-                        </button>
-                        <button 
-                            type="button"
-                            @click="partyType = 'respondent'"
-                            :class="partyType === 'respondent' 
-                                ? 'bg-blue-600 text-white shadow-sm' 
-                                : 'bg-transparent text-gray-600 hover:bg-gray-50'"
-                            class="flex-1 py-2 px-4 text-xs font-medium rounded-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
-                        >
-                            <span class="material-icons text-sm mr-2">gavel</span>
-                            Respondent
-                        </button>
+                <!-- What a client is -->
+                <div class="bg-blue-50 border border-blue-200 p-3 rounded-sm mb-6 text-xs text-blue-900 flex items-start">
+                    <span class="material-icons text-blue-600 text-base mr-2">info</span>
+                    <div>
+                        A <strong>client</strong> is a customer of the firm (KYC, client account, letters). Whether they are the applicant or the respondent is chosen on each case,
+                        under <em>We act for</em>. Opposing parties are not registered here: they are typed in on the case.
+                        <a href="{{ route('help') }}" target="_blank" class="text-blue-600 hover:underline whitespace-nowrap">Learn more</a>
                     </div>
-                    
-                    <!-- Hidden input for form submission -->
-                    <input type="hidden" name="party_type" x-model="partyType" required>
-                    
-                    @error('party_type')
-                        <p class="text-red-500 text-xs mt-2">{{ $message }}</p>
-                    @enderror
                 </div>
 
                 <!-- SPACER -->
@@ -255,6 +222,18 @@
                             <label class="block text-xs font-medium text-gray-700 mb-2">Email</label>
                             <input type="email" name="email" x-model="email" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter email address">
                         </div>
+                    </div>
+                    <!-- Client portal (optional) -->
+                    <div class="mt-4 p-3 bg-white border border-gray-200 rounded-sm" x-data="{ portal: {{ old('portal_access') ? 'true' : 'false' }}, get emailOk() { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email || '') } }" x-effect="if (!emailOk) portal = false">
+                        <label class="flex items-start gap-2 text-xs text-gray-700" :class="!emailOk && 'opacity-60'">
+                            <input type="hidden" name="portal_access" value="0">
+                            <input type="checkbox" name="portal_access" value="1" x-model="portal" :disabled="!emailOk" class="mt-0.5">
+                            <span>
+                                <strong>Give client portal access</strong> (optional)<br>
+                                <span class="text-gray-500">The client gets a login to follow their own cases only. An email with a link to set their own password is sent to the address above. No password is shown or emailed. Needs a valid email; you can also do this later on the client page.</span>
+                                <span x-show="!emailOk" class="block text-amber-700 mt-1">Enter a valid email above to enable this.</span>
+                            </span>
+                        </label>
                     </div>
                 </div>
 
@@ -441,7 +420,7 @@
                     <button 
                         type="submit" 
                         class="w-full md:w-auto px-3 py-1.5 bg-blue-600 text-white rounded-sm text-xs font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                        :disabled="!partyType || !identityType || !identityNumber || !name || !gender || !nationality || !race || !addresses.length || !addresses[0].state || !addresses[0].country"
+                        :disabled="!identityType || !identityNumber || !name || !gender || !nationality || !race || !addresses.length || !addresses[0].state || !addresses[0].country"
                     >
                         Create Client
                     </button>

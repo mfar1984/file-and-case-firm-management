@@ -388,6 +388,8 @@
     </div>
     @endcan
 
+    @include('settings.partials.working-calendar')
+
     @can('manage-email-settings')
     <!-- Email Settings Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
