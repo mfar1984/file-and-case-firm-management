@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Partner;
 use App\Models\Specialization;
+use App\Services\PartnerAccess;
 use App\Services\UserCreationService;
 use Illuminate\Http\Request;
 
@@ -102,22 +103,16 @@ class PartnerController extends Controller
                 ])
                 ->log("Partner {$partner->firm_name} created");
 
-            $message = 'Partner created successfully.';
-            if (!empty($data['incharge_email'])) {
-                if (\App\Services\EmailConfigurationService::isEmailConfigured()) {
-                    $emailSettings = \App\Services\EmailConfigurationService::getEmailSettings();
-                    if ($emailSettings->notify_user_accounts) {
-                        $message .= ' Login credentials have been sent to ' . $data['incharge_email'] . '. Email verification link has also been sent.';
-                    } else {
-                        $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . ' (Email notifications disabled). Email verification required.';
-                    }
-                } else {
-                    $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . ' (Email not configured). Email verification required.';
-                }
-            } else {
-                $message .= ' User account created with username: ' . $userResult['username'] . ' and password: ' . $userResult['password'] . '. Email verification required.';
+            // No password is generated or shown: the partner sets one from an emailed link.
+            $message = 'Partner created successfully. Username: ' . $userResult['username'] . '.';
+            try {
+                $partner->setRelation('user', $userResult['user']);
+                app(PartnerAccess::class)->sendInvite($partner);
+                $message .= ' A link to set their password has been sent to ' . $userResult['user']->email . '.';
+            } catch (\RuntimeException $e) {
+                $message .= ' ' . $e->getMessage();
             }
-            
+
             // Force redirect with JavaScript as backup
             $html = '
             <!DOCTYPE html>
@@ -128,7 +123,7 @@ class PartnerController extends Controller
             </head>
             <body>
                 <script>
-                    alert("' . $message . '");
+                    alert(' . json_encode($message, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');
                     window.location.href = "/partner";
                 </script>
                 <p>Partner created successfully! <a href="/partner">Click here if not redirected automatically.</a></p>
@@ -263,6 +258,28 @@ class PartnerController extends Controller
 
         $partner->delete();
         return redirect()->route('partner.index')->with('success', 'Partner deleted successfully');
+    }
+
+    /** Email the partner's login a (new) link to set its password. */
+    public function sendAccessLink($id)
+    {
+        $partner = auth()->user()->hasRole('Super Administrator')
+            ? Partner::withoutFirmScope()->with('user')->findOrFail($id)
+            : Partner::with('user')->findOrFail($id); // HasFirmScope limits this to the user's firm
+
+        try {
+            app(PartnerAccess::class)->sendInvite($partner);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        activity()
+            ->performedOn($partner)
+            ->causedBy(auth()->user())
+            ->withProperties(['ip' => request()->ip()])
+            ->log("Set-password link sent to partner {$partner->firm_name}");
+
+        return redirect()->back()->with('success', 'A link to set the password has been sent to ' . $partner->user->email . '.');
     }
 
     public function toggleBan($id)

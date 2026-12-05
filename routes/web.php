@@ -154,7 +154,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/partner/{id}', [PartnerController::class, 'show'])->middleware('permission:view-partners')->name('partner.show');
     Route::get('/partner/{id}/edit', [PartnerController::class, 'edit'])->middleware('permission:edit-partners')->name('partner.edit');
     Route::put('/partner/{id}', [PartnerController::class, 'update'])->middleware('permission:edit-partners')->name('partner.update');
-    Route::post('/partner/{id}/toggle-ban', [PartnerController::class, 'toggleBan'])->middleware('permission:edit-partners')->name('partner.toggle-ban');
+    Route::post('/partner/{id}/send-access-link', [PartnerController::class, 'sendAccessLink'])->middleware('permission:edit-partners')->name('partner.send-access-link');
+    Route::post('/partner/{id}/toggle-ban',[PartnerController::class, 'toggleBan'])->middleware('permission:edit-partners')->name('partner.toggle-ban');
     Route::delete('/partner/{id}', [PartnerController::class, 'destroy'])->middleware('permission:delete-partners')->name('partner.destroy');
 
     // ------------------------------------------------------------ Accounting

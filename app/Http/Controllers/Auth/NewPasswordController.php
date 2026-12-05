@@ -47,6 +47,15 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                // A client portal invitation (sent by staff) is confirmed by using its
+                // link. Ordinary resets never change email verification.
+                if ($user->portal_invited_at && $user->is_active !== false) {
+                    $user->forceFill([
+                        'email_verified_at' => $user->email_verified_at ?? now(),
+                        'portal_invited_at' => null,
+                    ])->save();
+                }
+
                 event(new PasswordReset($user));
             }
         );
