@@ -7,6 +7,7 @@ use App\Models\Firm;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class ActivityLogMultiFirmTest extends TestCase
@@ -16,10 +17,6 @@ class ActivityLogMultiFirmTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        
-        // Create roles
-        Role::create(['name' => 'Super Administrator']);
-        Role::create(['name' => 'Administrator']);
         
         // Create firms
         $this->firm1 = Firm::create([
@@ -32,14 +29,26 @@ class ActivityLogMultiFirmTest extends TestCase
             'status' => 'active'
         ]);
         
+        // Roles are per firm (Spatie teams keyed by firm_id)
+        $permissions = collect(['manage-firm-settings', 'manage-system-logs'])
+            ->map(fn ($name) => Permission::findOrCreate($name));
+        foreach ([$this->firm1, $this->firm2] as $firm) {
+            setPermissionsTeamId($firm->id);
+            Role::create(['name' => 'Super Administrator']);
+            Role::create(['name' => 'Administrator'])->givePermissionTo($permissions);
+        }
+
         // Create users
         $this->user1 = User::factory()->create(['firm_id' => $this->firm1->id]);
+        setPermissionsTeamId($this->firm1->id); // roles are assigned per firm
         $this->user1->assignRole('Administrator');
         
         $this->user2 = User::factory()->create(['firm_id' => $this->firm2->id]);
+        setPermissionsTeamId($this->firm2->id); // roles are assigned per firm
         $this->user2->assignRole('Administrator');
         
         $this->superAdmin = User::factory()->create(['firm_id' => $this->firm1->id]);
+        setPermissionsTeamId($this->firm1->id); // roles are assigned per firm
         $this->superAdmin->assignRole('Super Administrator');
     }
 
@@ -131,9 +140,6 @@ class ActivityLogMultiFirmTest extends TestCase
             'causer_id' => $this->user2->id,
             'firm_id' => $this->firm2->id
         ]);
-
-        // Give admin role to user1 for clearing logs
-        $this->user1->assignRole('admin');
 
         // Clear logs as user from firm 1
         $response = $this->actingAs($this->user1)

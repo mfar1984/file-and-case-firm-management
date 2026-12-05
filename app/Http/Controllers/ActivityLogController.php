@@ -78,8 +78,9 @@ class ActivityLogController extends Controller
     public function clearLogs()
     {
         try {
-            // Only allow admins to clear logs
-            if (!Auth::user()->hasRole('admin')) {
+            // Only firm administrators may clear logs (there is no 'admin' role).
+            $actor = Auth::user();
+            if (! $actor->isSuperAdmin() && ! $actor->hasRole('Administrator')) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Unauthorized to clear logs'

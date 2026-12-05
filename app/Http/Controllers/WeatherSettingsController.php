@@ -10,12 +10,8 @@ class WeatherSettingsController extends Controller
 {
     public function index()
     {
-        // Get current firm context
-        $user = auth()->user();
-        $firmId = session('current_firm_id') ?? $user->firm_id;
-
-        $weatherSettings = WeatherSetting::where('firm_id', $firmId)->where('is_active', true)->first() ?? new WeatherSetting();
-        return view('settings.weather', compact('weatherSettings'));
+        // Weather settings are managed in a section of the Global Settings page.
+        return redirect()->to(route('settings.global').'#weather-settings');
     }
 
     public function get(): JsonResponse

@@ -320,6 +320,10 @@ class CalendarController extends Controller
             'location', 'category', 'reminder_minutes'
         ]));
 
+        if ($event->wasChanged(['start_date', 'reminder_minutes', 'title'])) {
+            NotificationService::syncCalendarReminder($event);
+        }
+
         // Log calendar event update
         activity()
             ->performedOn($event)
@@ -356,6 +360,7 @@ class CalendarController extends Controller
             ])
             ->log("Calendar event '{$event->title}' deleted");
 
+        NotificationService::deleteCalendarReminders($event);
         $event->delete();
 
         return response()->json([

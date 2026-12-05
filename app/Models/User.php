@@ -129,6 +129,11 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        return $this->spatieHasPermissionTo($permission, $guardName);
+        try {
+            return $this->spatieHasPermissionTo($permission, $guardName);
+        } catch (\Spatie\Permission\Exceptions\PermissionDoesNotExist) {
+            // An unknown permission name means "not allowed", not a crashed page.
+            return false;
+        }
     }
 }

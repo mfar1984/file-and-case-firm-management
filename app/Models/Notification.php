@@ -77,6 +77,14 @@ class Notification extends Model
     /**
      * Scope for pending notifications (scheduled but not sent)
      */
+    public function scopeDue($query)
+    {
+        // Scheduled notifications (e.g. calendar reminders) stay hidden until their time.
+        return $query->where(function ($q) {
+            $q->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now());
+        });
+    }
+
     public function scopePending($query)
     {
         return $query->whereNotNull('scheduled_at')
@@ -124,7 +132,11 @@ class Notification extends Model
         if ($this->sent_at) {
             return $this->sent_at->diffForHumans();
         }
-        
+
+        if ($this->scheduled_at && $this->scheduled_at->isPast()) {
+            return $this->scheduled_at->diffForHumans();
+        }
+
         return $this->created_at->diffForHumans();
     }
 

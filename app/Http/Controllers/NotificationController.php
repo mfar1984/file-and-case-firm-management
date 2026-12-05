@@ -54,8 +54,9 @@ class NotificationController extends Controller
 
         // Get recent notifications (last 30 days)
         $notifications = $notificationQuery
-            ->where('created_at', '>=', now()->subDays(30))
-            ->orderBy('created_at', 'desc')
+            ->due()
+            ->whereRaw('COALESCE(scheduled_at, created_at) >= ?', [now()->subDays(30)])
+            ->orderByRaw('COALESCE(scheduled_at, created_at) DESC')
             ->limit(20)
             ->get()
             ->map(function ($notification) {
@@ -72,7 +73,7 @@ class NotificationController extends Controller
             });
 
         // Get unread count
-        $unreadCount = $unreadQuery->unread()->count();
+        $unreadCount = $unreadQuery->due()->unread()->count();
 
         return response()->json([
             'notifications' => $notifications,
@@ -116,6 +117,7 @@ class NotificationController extends Controller
             if (session('current_firm_id')) {
                 Notification::forFirm(session('current_firm_id'))
                     ->where('user_id', $user->id)
+                    ->due()
                     ->unread()
                     ->update(['read_at' => now()]);
             } else {
@@ -127,6 +129,7 @@ class NotificationController extends Controller
 
                     Notification::forFirm($defaultFirmId)
                         ->where('user_id', $user->id)
+                        ->due()
                         ->unread()
                         ->update(['read_at' => now()]);
                 }
@@ -135,6 +138,7 @@ class NotificationController extends Controller
         } else {
             // Regular users (HasFirmScope trait handles filtering)
             Notification::where('user_id', $user->id)
+                ->due()
                 ->unread()
                 ->update(['read_at' => now()]);
         }

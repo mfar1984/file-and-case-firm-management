@@ -56,6 +56,34 @@ class NotificationService
     }
 
     /**
+     * Replace the event's upcoming reminder after its date or reminder changed.
+     * Reminders that already fired are left alone.
+     */
+    public static function syncCalendarReminder(CalendarEvent $event): void
+    {
+        self::calendarReminders($event)
+            ->where('scheduled_at', '>', now())
+            ->delete();
+
+        self::createCalendarReminder($event);
+    }
+
+    /**
+     * Remove every reminder of an event that is being deleted.
+     */
+    public static function deleteCalendarReminders(CalendarEvent $event): void
+    {
+        self::calendarReminders($event)->delete();
+    }
+
+    private static function calendarReminders(CalendarEvent $event)
+    {
+        return Notification::where('type', 'calendar_reminder')
+            ->where('notifiable_type', CalendarEvent::class)
+            ->where('notifiable_id', $event->id);
+    }
+
+    /**
      * Process pending notifications (to be called by scheduler)
      */
     public static function processPendingNotifications(): int

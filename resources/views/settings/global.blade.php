@@ -555,7 +555,7 @@
 
     @can('manage-weather-settings')
     <!-- Weather Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div id="weather-settings" class="bg-white rounded shadow-md border border-gray-300 scroll-mt-4">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-blue-600">wb_sunny</span>
