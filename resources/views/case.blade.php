@@ -86,7 +86,7 @@
                     <tbody class="divide-y divide-gray-100">
                         @forelse($cases as $case)
                         <tr class="hover:bg-gray-50" data-case-id="{{ $case->id }}">
-                            <td class="py-1 px-4 text-[11px] font-medium">{{ $case->case_number }}</td>
+                            <td class="py-1 px-4 text-[11px] font-medium">{{ $case->case_number }}@if($case->related_case_id)<span class="material-icons text-[13px] text-purple-600 align-middle ml-1" title="{{ \App\Support\CaseRelation::label($case->relation_type) }}">call_split</span>@endif</td>
                             <td class="py-1 px-4 text-[11px]">{{ $case->title }}</td>
                             <td class="py-1 px-4 text-[11px]">{{ $case->court_location ?? 'N/A' }}</td>
                             <td class="py-1 px-4 text-[11px]">
@@ -285,7 +285,7 @@
             <div class="bg-gray-50 rounded-sm border border-gray-200 p-4" data-case-card-id="{{ $case->id }}" x-data="{ showStatusMenu: false }" style="border-radius: 2px !important;">
                 <div class="flex justify-between items-start mb-3">
                     <div>
-                        <h3 class="font-semibold text-gray-800 text-sm">{{ $case->case_number }}</h3>
+                        <h3 class="font-semibold text-gray-800 text-sm">{{ $case->case_number }}@if($case->related_case_id)<span class="material-icons text-[13px] text-purple-600 align-middle ml-1" title="{{ \App\Support\CaseRelation::label($case->relation_type) }}">call_split</span>@endif</h3>
                         <p class="text-xs text-gray-600">{{ $case->title }}</p>
                     </div>
                     @if($case->caseStatus)

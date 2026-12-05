@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\WarrantToActPdfService;
+use App\Support\CaseRelation;
 
 class CaseController extends Controller
 {
@@ -124,7 +125,70 @@ class CaseController extends Controller
         $templateId = $request->integer('template') ?: (int) old('case_template_id');
         $caseTemplate = $templateId ? $caseTemplates->firstWhere('id', $templateId) : null;
 
-        return view('case-create', compact('partners', 'caseTypes', 'caseStatuses', 'clients', 'fileTypes', 'categoryStatuses', 'firms', 'sectionTypes', 'initiatingDocuments', 'customFields', 'caseTemplates', 'caseTemplate'));
+        // "Open related case" (?related_to=ID&relation=appeal) pre-fills the form from another case.
+        $relatedCase = null;
+        $relationType = null;
+        $relatedPrefill = null;
+        $relatedId = $request->integer('related_to') ?: (int) old('related_case_id');
+        if ($relatedId && ($relatedCase = CourtCase::with('parties')->find($relatedId))) {
+            $relationType = (string) ($request->input('relation') ?? old('relation_type'));
+            $relationType = CaseRelation::valid($relationType) ? $relationType : 'other';
+            $relatedPrefill = $this->relatedPrefill($relatedCase, $relationType, $caseTypes);
+        }
+
+        return view('case-create', compact('partners', 'caseTypes', 'caseStatuses', 'clients', 'fileTypes', 'categoryStatuses', 'firms', 'sectionTypes', 'initiatingDocuments', 'customFields', 'caseTemplates', 'caseTemplate', 'relatedCase', 'relationType', 'relatedPrefill'));
+    }
+
+    /**
+     * Form values for a case opened from $from: our clients stay on our side (the
+     * side may change, e.g. we respond to the other side's appeal), opposing
+     * parties are copied as typed-in parties.
+     */
+    private function relatedPrefill(CourtCase $from, string $type, $caseTypes): array
+    {
+        $p = CaseRelation::prefill($from, $type);
+        $ourSide = $p['client_side'] ?: 'applicant';
+        $roles = config('legal.party_roles.'.strtoupper((string) $from->sectionCode())) ?? config('legal.party_roles.default');
+        $roleFor = function (?string $suggested, string $side, ?string $current) use ($roles) {
+            $allowed = $roles[$side]['roles'] ?? [];
+            if ($suggested && in_array($suggested, $allowed, true)) {
+                return $suggested;
+            }
+
+            return $current && in_array($current, $allowed, true) ? $current : ($allowed[0] ?? '');
+        };
+
+        $ourTypes = $from->client_side ? $from->ourPartyTypes() : null;
+        $ours = $from->parties->filter(fn ($party) => $ourTypes ? in_array($party->party_type, $ourTypes, true) : (bool) $party->client_id);
+        $opposing = $from->parties->reject(fn ($party) => $ours->contains('id', $party->id));
+        $oppSide = $ourSide === 'applicant' ? 'respondent' : 'applicant';
+
+        $row = fn ($party, bool $linked, string $side, ?string $role) => [
+            'name' => $party->name,
+            'ic' => $party->ic_passport,
+            'phone' => $party->phone,
+            'email' => $party->email,
+            'gender' => $party->gender,
+            'nationality' => $party->nationality,
+            'role' => $roleFor($role, $side, $party->role),
+            'client_id' => $linked ? $party->client_id : null,
+        ];
+        $ourRows = $ours->map(fn ($party) => $row($party, true, $ourSide, $p['our_role']))->values();
+        $oppRows = $opposing->map(fn ($party) => $row($party, false, $oppSide, $p['opposing_role']))->values();
+
+        return [
+            'client_side' => $p['client_side'],
+            'client_role' => $p['our_role'] && in_array($p['our_role'], $roles[$ourSide]['roles'] ?? [], true) ? $p['our_role'] : ($p['client_side'] === $from->client_side ? $from->client_role : null),
+            'plaintiffs' => $ourSide === 'applicant' ? $ourRows : $oppRows,
+            'defendants' => $ourSide === 'applicant' ? $oppRows : $ourRows,
+            'section' => $from->section,
+            'section_code' => $from->sectionCode(),
+            'case_type_id' => ($p['case_type_code'] ? optional($caseTypes->firstWhere('code', $p['case_type_code']))->id : null) ?? $from->case_type_id,
+            'jurisdiction' => $p['jurisdiction'],
+            'person_in_charge' => $from->person_in_charge,
+            'priority_level' => $from->priority_level,
+            'description' => $p['description'],
+        ];
     }
 
     public function show($id)
@@ -213,7 +277,7 @@ class CaseController extends Controller
 
 
         // Workflow checklist and the templates that can start one
-        $case->load(['workflow.steps.completedBy', 'workflow.steps.attachments', 'workflow.steps.branchStep']);
+        $case->load(['workflow.steps.completedBy', 'workflow.steps.attachments', 'workflow.steps.branchStep', 'relatedFrom', 'relatedCases.caseStatus']);
         $workflowTemplates = \App\Models\WorkflowTemplate::withoutGlobalScope(\App\Scopes\FirmScope::class)
             ->where('firm_id', $case->firm_id)
             ->active()
@@ -385,6 +449,8 @@ class CaseController extends Controller
             'client_role' => 'nullable|string|max:100',
             'client_side' => 'nullable|in:applicant,respondent',
             'case_template_id' => 'nullable|integer',
+            'related_case_id' => 'nullable|integer',
+            'relation_type' => 'nullable|in:'.implode(',', array_keys(CaseRelation::TYPES)),
             'plaintiffs.*.role' => 'nullable|string|max:100',
             'defendants.*.role' => 'nullable|string|max:100',
             'plaintiffs.*.name' => 'nullable|string|max:255',
@@ -429,6 +495,11 @@ class CaseController extends Controller
             // Auto-assign firm based on session context
             $user = auth()->user();
             $firmId = session('current_firm_id') ?? $user->firm_id;
+
+            // The case this one is opened from must belong to the same firm.
+            $relatedFrom = $request->related_case_id
+                ? CourtCase::withoutGlobalScopes()->where('firm_id', $firmId)->find((int) $request->related_case_id)
+                : null;
 
             // Generate case number with new format: YEAR-SECTIONCODE-RUNNINGNUMBER-CLIENTABBR
             // Example: 2025-CA-1-MFBAR
@@ -481,6 +552,8 @@ class CaseController extends Controller
                 'created_by' => auth()->id(),
                 'firm_id' => $firmId,
                 'case_template_id' => $request->case_template_id ? \App\Models\CaseTemplate::whereKey($request->case_template_id)->value('id') : null,
+                'related_case_id' => $relatedFrom?->id,
+                'relation_type' => $relatedFrom ? ($request->relation_type ?: 'other') : null,
                 // New persisted fields
                 'person_in_charge' => $request->person_in_charge,
                 'court_ref' => $request->court_ref,
@@ -643,7 +716,23 @@ class CaseController extends Controller
             // Handle custom field values
             $this->handleCustomFieldValues($case, $request);
 
-            // Start the workflow of the case template (or the only one for this section and side).
+            // A related case is noted on the case it was opened from.
+            if ($relatedFrom) {
+                \App\Models\CaseTimeline::create([
+                    'case_id' => $relatedFrom->id,
+                    'event_type' => 'related_case',
+                    'title' => CaseRelation::short($case->relation_type).': kes '.$case->case_number.' dibuka',
+                    'description' => 'Kes berkaitan ('.CaseRelation::label($case->relation_type).') didaftarkan sebagai '.$case->case_number.'.',
+                    'status' => 'completed',
+                    'event_date' => now(),
+                    'metadata' => ['related_case_id' => $case->id, 'relation_type' => $case->relation_type],
+                    'created_by' => auth()->id(),
+                    'firm_id' => $relatedFrom->firm_id,
+                ]);
+            }
+
+            // Start the workflow of the case template (or the only one for this section and side;
+            // a related case without a case template gets none, see WorkflowService::autoStart).
             $workflow = app(\App\Services\WorkflowService::class)->autoStart($case->fresh(), auth()->id());
 
             DB::commit();
@@ -656,6 +745,65 @@ class CaseController extends Controller
             DB::rollBack();
             return back()->withInput()->withErrors(['error' => 'Failed to create case: ' . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Mark this case as opened from another case of the same firm (when the related
+     * case was registered before the link existed).
+     */
+    public function linkRelated($id, Request $request)
+    {
+        $case = CourtCase::findOrFail($id);
+        $data = $request->validate([
+            'related_case_id' => 'required|integer',
+            'relation_type' => 'required|in:'.implode(',', array_keys(CaseRelation::TYPES)),
+        ], [
+            'related_case_id.required' => 'Choose the case this one was opened from.',
+        ]);
+
+        $parent = CourtCase::withoutGlobalScopes()->where('firm_id', $case->firm_id)->find((int) $data['related_case_id']);
+        if (! $parent) {
+            return back()->withInput()->withErrors(['related_case_id' => 'Choose a case of this firm.']);
+        }
+
+        // No loops: the chosen case may not be this case or one opened from it.
+        for ($node = $parent, $depth = 0; $node && $depth < 50; $depth++) {
+            if ((int) $node->id === (int) $case->id) {
+                return back()->withInput()->withErrors(['related_case_id' => 'A case cannot be linked under itself or under a case opened from it.']);
+            }
+            $node = $node->related_case_id
+                ? CourtCase::withoutGlobalScopes()->where('firm_id', $case->firm_id)->find($node->related_case_id)
+                : null;
+        }
+
+        DB::transaction(function () use ($case, $parent, $data) {
+            $case->forceFill(['related_case_id' => $parent->id, 'relation_type' => $data['relation_type']])->save();
+
+            \App\Models\CaseTimeline::create([
+                'case_id' => $parent->id,
+                'event_type' => 'related_case',
+                'title' => CaseRelation::short($case->relation_type).': kes '.$case->case_number.' dipautkan',
+                'description' => 'Kes '.$case->case_number.' dipautkan sebagai kes berkaitan ('.CaseRelation::label($case->relation_type).').',
+                'status' => 'completed',
+                'event_date' => now(),
+                'metadata' => ['related_case_id' => $case->id, 'relation_type' => $case->relation_type],
+                'created_by' => auth()->id(),
+                'firm_id' => $parent->firm_id,
+            ]);
+        });
+
+        return redirect()->to(route('case.show', $case->id).'#related')
+            ->with('success', "Case {$case->case_number} is now linked to case {$parent->case_number}.");
+    }
+
+    public function unlinkRelated($id)
+    {
+        $case = CourtCase::findOrFail($id);
+        $parentNumber = optional($case->relatedFrom)->case_number;
+        $case->forceFill(['related_case_id' => null, 'relation_type' => null])->save();
+
+        return redirect()->to(route('case.show', $case->id).'#related')
+            ->with('success', $parentNumber ? "Link to case {$parentNumber} removed." : 'Link removed.');
     }
 
     public function changeStatus($id, Request $request)
@@ -1173,6 +1321,13 @@ class CaseController extends Controller
 
         $request->validate($rules);
 
+        // Linked clients only make sense once we know which side is ours.
+        $postsLinkedClient = collect([...(array) $request->input('plaintiffs', []), ...(array) $request->input('defendants', [])])
+            ->contains(fn ($row) => ! empty($row['client_id']));
+        if (! $request->client_side && $postsLinkedClient) {
+            return back()->withInput()->withErrors(['client_side' => 'Please choose which side the firm acts for.']);
+        }
+
         // Determine title from custom fields or fallback (same logic as store method)
         $title = 'Case ' . $request->case_ref; // Default fallback
 
@@ -1200,7 +1355,8 @@ class CaseController extends Controller
             $case->update([
                 'case_number' => $request->case_ref,
                 'title' => $title,
-                'description' => $request->case_description,
+                // The edit form has no description field: keep the stored one.
+                'description' => $request->exists('case_description') ? $request->case_description : $case->description,
                 'case_type_id' => $request->case_type_id,
                 'case_status_id' => $request->case_status_id,
                 'priority_level' => $request->priority_level ?? $case->priority_level,
@@ -1551,9 +1707,18 @@ class CaseController extends Controller
      */
     private function syncParties(CourtCase $case, Request $request): void
     {
+        // A firm client can never be linked as an opposing party (it would also give
+        // that client's portal login access to the case). Such rows are kept as
+        // typed-in parties; the conflict check still flags them by IC or name.
+        $opposingKey = match ($case->client_side) {
+            'applicant' => 'defendants',
+            'respondent' => 'plaintiffs',
+            default => null,
+        };
+
         foreach (self::PARTY_GROUPS as $key => [$partyType]) {
             foreach ((array) $request->input($key, []) as $row) {
-                $client = $this->ownClient($row['client_id'] ?? null, $case->firm_id);
+                $client = $key === $opposingKey ? null : $this->ownClient($row['client_id'] ?? null, $case->firm_id);
                 $name = trim((string) ($client->name ?? ($row['name'] ?? '')));
                 if ($name === '') {
                     continue;
@@ -1600,7 +1765,8 @@ class CaseController extends Controller
     private function firstClientName(Request $request): ?string
     {
         $ours = $request->client_side === 'respondent' ? 'defendants' : 'plaintiffs';
-        foreach ([$ours, $ours === 'plaintiffs' ? 'defendants' : 'plaintiffs'] as $key) {
+        $keys = $request->client_side ? [$ours] : [$ours, $ours === 'plaintiffs' ? 'defendants' : 'plaintiffs'];
+        foreach ($keys as $key) {
             foreach ((array) $request->input($key, []) as $row) {
                 if (! empty($row['client_id']) && ! empty($row['name'])) {
                     return $row['name'];

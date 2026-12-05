@@ -38,10 +38,12 @@
                 </div>
                 
                 <!-- Upload Files Button -->
+                @can('upload-files')
                 <button @click="$dispatch('open-modal', 'file-management')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-xs font-medium flex items-center">
                     <span class="material-icons text-xs mr-2">cloud_upload</span>
                     Upload Files
                 </button>
+                @endcan
             </div>
         </div>
         
@@ -127,6 +129,7 @@
                                             <span class="material-icons {{ $file->file_icon_color }} text-sm mr-2">{{ $file->file_icon }}</span>
                                             {{ $file->file_name }}
                                             @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
+                                            @if($file->shared_with_client && \App\Support\ClientPortal::restrictedCaseIds() === null)<span class="ml-1 inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold" style="border-radius: 2px">Shared with client</span>@endif
                                         </div>
                                     </td>
                                     <td class="py-1 px-4 text-[11px]">{{ $file->case_ref }}</td>
@@ -147,9 +150,11 @@
                                     </td>
                                     <td class="py-1 px-4">
                                         <div class="flex justify-center space-x-1 items-center">
+                                            @can('download-files')
                                             <a href="{{ route('file-management.download', $file->id) }}" class="p-0.5 text-blue-600 hover:text-blue-700" title="Download">
                                                 <span class="material-icons text-base">download</span>
                                             </a>
+                                            @endcan
                                             <button type="button" x-data @click="$dispatch('file-versions', { mode: 'history', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-0.5 text-indigo-600 hover:text-indigo-700" title="Version history">
                                                 <span class="material-icons text-base">history</span>
                                             </button>
@@ -158,12 +163,26 @@
                                                     <span class="material-icons text-base">upload_file</span>
                                                 </button>
                                             @endcan
+                                            @can('checkout-files')
                                             <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-0.5 text-purple-600 hover:text-purple-700" title="Change Status">
                                                 <span class="material-icons text-base">swap_horiz</span>
                                             </button>
-                                            <a href="#" class="p-0.5 text-blue-600 hover:text-blue-700" title="View">
+                                            @endcan
+                                            @can('upload-files')
+                                                <form action="{{ route('file-management.share', $file->id) }}" method="POST" class="inline"
+                                                      data-confirm="{{ $file->shared_with_client ? 'Stop showing this document to the client in the client portal?' : 'Show this document (all versions) to the client in the client portal?' }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="shared_with_client" value="{{ $file->shared_with_client ? 0 : 1 }}">
+                                                    <button type="submit" class="p-0.5 {{ $file->shared_with_client ? 'text-green-600 hover:text-green-700' : 'text-gray-400 hover:text-gray-600' }}" title="{{ $file->shared_with_client ? 'Shared with client: click to stop sharing' : 'Share with client (client portal)' }}">
+                                                        <span class="material-icons text-base">{{ $file->shared_with_client ? 'person' : 'person_off' }}</span>
+                                                    </button>
+                                                </form>
+                                            @endcan
+                                            <a href="{{ route('file-management.view', hash('sha256', $file->id . '|' . $file->file_path . '|' . config('app.key'))) }}" target="_blank" class="p-0.5 text-blue-600 hover:text-blue-700" title="View">
                                                 <span class="material-icons text-base">visibility</span>
                                             </a>
+                                            @can('delete-files')
                                             <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                                 @csrf
                                                 @method('DELETE')
@@ -171,6 +190,7 @@
                                                     <span class="material-icons text-base">delete</span>
                                                 </button>
                                             </form>
+                                            @endcan
                                         </div>
                                     </td>
                                 </tr>
@@ -258,6 +278,7 @@
                                 <div>
                                     <span class="text-sm font-medium text-gray-800">{{ $file->file_name }}</span>
                                     @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
+                                    @if($file->shared_with_client && \App\Support\ClientPortal::restrictedCaseIds() === null)<span class="ml-1 inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold" style="border-radius: 2px">Shared with client</span>@endif
                                     <div class="flex items-center space-x-2 mt-1">
                                         <span class="inline-block {{ $file->file_type_badge_color }} px-2 py-1 rounded-full text-xs">
                                             {{ $file->fileType ? $file->fileType->description : 'Unknown' }}
@@ -272,15 +293,20 @@
                                 </div>
                             </div>
                             <div class="flex space-x-2">
+                                @can('download-files')
                                 <a href="{{ route('file-management.download', $file->id) }}" class="p-2 bg-blue-50 rounded hover:bg-blue-100 border border-blue-100">
                                     <span class="material-icons text-blue-600 text-sm">download</span>
                                 </a>
+                                @endcan
+                                @can('checkout-files')
                                 <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-2 bg-purple-50 rounded hover:bg-purple-100 border border-purple-100">
                                     <span class="material-icons text-purple-600 text-sm">swap_horiz</span>
                                 </button>
-                                <a href="#" class="p-2 bg-blue-50 rounded hover:bg-blue-100 border border-blue-100">
+                                @endcan
+                                <a href="{{ route('file-management.view', hash('sha256', $file->id . '|' . $file->file_path . '|' . config('app.key'))) }}" target="_blank" class="p-2 bg-blue-50 rounded hover:bg-blue-100 border border-blue-100">
                                     <span class="material-icons text-blue-600 text-sm">visibility</span>
                                 </a>
+                                @can('delete-files')
                                 <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                     @csrf
                                     @method('DELETE')
@@ -288,6 +314,7 @@
                                         <span class="material-icons text-red-600 text-sm">delete</span>
                                     </button>
                                 </form>
+                                @endcan
                             </div>
                         </div>
                         <div class="space-y-2">
@@ -648,6 +675,11 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <label class="block text-xs font-medium text-gray-700 mb-2">Description</label>
                                 <textarea name="description" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter file description...">{{ old('description') }}</textarea>
                             </div>
+
+                            <label class="flex items-start gap-2 text-xs text-gray-700">
+                                <input type="checkbox" name="shared_with_client" value="1" @checked(old('shared_with_client')) class="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span>Share with client <span class="block text-[11px] text-gray-500">Clients with portal access will see these files on their case. Leave unticked for internal documents.</span></span>
+                            </label>
                             
                             <div class="modal-footer">
                                 <button @click="open = false" type="button" class="btn btn-secondary">

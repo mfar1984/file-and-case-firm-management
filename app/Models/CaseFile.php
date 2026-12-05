@@ -34,6 +34,7 @@ class CaseFile extends Model
         'version_note',
         'uploaded_by',
         'workflow_step_id',
+        'shared_with_client',
     ];
 
     protected $casts = [
@@ -41,11 +42,18 @@ class CaseFile extends Model
         'actual_return' => 'date',
         'version' => 'integer',
         'is_latest' => 'boolean',
+        'shared_with_client' => 'boolean',
     ];
 
     protected static function booted(): void
     {
         static::addGlobalScope(new \App\Scopes\ClientPortalScope('case_ref'));
+        // A portal client only sees the documents staff have shared with them.
+        static::addGlobalScope('shared_with_client', function (\Illuminate\Database\Eloquent\Builder $query) {
+            if (\App\Support\ClientPortal::restrictedCaseIds() !== null) {
+                $query->where($query->qualifyColumn('shared_with_client'), true);
+            }
+        });
         // Each new file starts its own version group unless it is added as a new version.
         static::creating(function (CaseFile $file) {
             $file->document_group = $file->document_group ?: (string) \Illuminate\Support\Str::uuid();

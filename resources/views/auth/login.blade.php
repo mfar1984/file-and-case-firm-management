@@ -45,6 +45,10 @@
                 </div>
                 <x-input-error :messages="$errors->get('password')" class="mt-1 text-red-500 text-xs" />
 
+                <div class="text-right -mt-1 mb-3">
+                    <a href="{{ route('password.request') }}" class="text-[11px] text-blue-600 hover:underline underline-offset-2">Forgot password?</a>
+                </div>
+
                 <!-- Login Button -->
                 <button 
                     type="submit"

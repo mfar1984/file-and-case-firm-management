@@ -112,6 +112,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/case/{id}/edit', [CaseController::class, 'edit'])->middleware('permission:edit-cases')->name('case.edit');
     Route::put('/case/{id}', [CaseController::class, 'update'])->middleware('permission:edit-cases')->name('case.update');
     Route::post('/case/{id}/change-status', [CaseController::class, 'changeStatus'])->middleware('permission:edit-cases')->name('case.change-status');
+    Route::post('/case/{id}/related', [CaseController::class, 'linkRelated'])->middleware('permission:edit-cases')->name('case.related.link');
+    Route::delete('/case/{id}/related', [CaseController::class, 'unlinkRelated'])->middleware('permission:edit-cases')->name('case.related.unlink');
     Route::post('/case/{id}/timeline', [CaseController::class, 'addTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.store');
     Route::put('/case/{id}/timeline/{timelineId}', [CaseController::class, 'updateTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.update');
     Route::delete('/case/{id}/timeline/{timelineId}', [CaseController::class, 'deleteTimelineEvent'])->middleware('permission:edit-cases')->name('case.timeline.destroy');
@@ -261,6 +263,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/file-management/view/{hash}', [FileManagementController::class, 'view'])->middleware('permission:view-files')->name('file-management.view');
     Route::patch('/file-management/{id}/status', [FileManagementController::class, 'updateStatus'])->middleware('permission:checkout-files')->name('file-management.update-status');
     Route::post('/file-management/{id}/version', [FileManagementController::class, 'uploadVersion'])->middleware('permission:upload-files')->name('file-management.version');
+    Route::patch('/file-management/{id}/share', [FileManagementController::class, 'share'])->middleware('permission:upload-files')->name('file-management.share');
     Route::get('/file-management/{id}/versions', [FileManagementController::class, 'versions'])->middleware('permission:view-files')->name('file-management.versions');
     Route::delete('/file-management/{id}', [FileManagementController::class, 'destroy'])->middleware('permission:delete-files')->name('file-management.destroy');
     Route::get('/file-management/cases', [FileManagementController::class, 'getCases'])->middleware('permission:view-files')->name('file-management.cases');

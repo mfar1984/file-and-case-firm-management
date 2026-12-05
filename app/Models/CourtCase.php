@@ -46,6 +46,8 @@ class CourtCase extends Model
         'judgment_result',
         'court_level',
         'judgment_notes',
+        'related_case_id',
+        'relation_type',
     ];
 
     protected $casts = [
@@ -275,6 +277,18 @@ class CourtCase extends Model
         return $this->parties->whereNotIn('party_type', $this->ourPartyTypes())->values();
     }
 
+    /** The case this one was opened from (appeal, bankruptcy, ...). */
+    public function relatedFrom()
+    {
+        return $this->belongsTo(CourtCase::class, 'related_case_id');
+    }
+
+    /** Cases opened from this one. */
+    public function relatedCases()
+    {
+        return $this->hasMany(CourtCase::class, 'related_case_id');
+    }
+
     public function caseTemplate()
     {
         return $this->belongsTo(CaseTemplate::class, 'case_template_id');
@@ -394,7 +408,7 @@ class CourtCase extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['case_number', 'title', 'case_type_id', 'case_status_id', 'court_location', 'claim_amount', 'judgment_date', 'judgment_result', 'court_level'])
+            ->logOnly(['case_number', 'title', 'case_type_id', 'case_status_id', 'court_location', 'claim_amount', 'judgment_date', 'judgment_result', 'court_level', 'related_case_id', 'relation_type'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

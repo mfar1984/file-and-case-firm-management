@@ -90,6 +90,7 @@ class FileManagementController extends Controller
             'file_type' => 'required|string',
             'files.*' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|max:10240', // 10MB max
             'description' => 'nullable|string|max:500',
+            'shared_with_client' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -127,6 +128,7 @@ class FileManagementController extends Controller
                     'status' => 'IN',
                     'rack_location' => 'Rack A-01', // Default location
                     'firm_id' => $firmId,
+                    'shared_with_client' => $request->boolean('shared_with_client'),
                 ]);
 
                 // Log file upload
@@ -288,6 +290,7 @@ class FileManagementController extends Controller
                 'version' => $next,
                 'is_latest' => true,
                 'version_note' => $request->input('version_note'),
+                'shared_with_client' => (bool) $current->shared_with_client,
             ]);
         });
 
@@ -298,6 +301,30 @@ class FileManagementController extends Controller
             ->log("Version {$newFile->version} of {$newFile->file_name} uploaded for case {$newFile->case_ref}");
 
         return back()->with('success', "Version {$newFile->version} uploaded. Earlier versions are kept in the history.");
+    }
+
+    /**
+     * Share a document (all its versions) with the client portal, or stop sharing it.
+     */
+    public function share(Request $request, $id)
+    {
+        $file = CaseFile::findOrFail($id);
+        $shared = $request->boolean('shared_with_client');
+
+        CaseFile::withoutGlobalScope(\App\Scopes\FirmScope::class)
+            ->where('firm_id', $file->firm_id)
+            ->where('document_group', $file->document_group)
+            ->update(['shared_with_client' => $shared]);
+
+        activity()
+            ->performedOn($file)
+            ->causedBy(auth()->user())
+            ->withProperties(['ip' => request()->ip(), 'case_ref' => $file->case_ref, 'shared_with_client' => $shared])
+            ->log(($shared ? 'Shared ' : 'Stopped sharing ')."{$file->file_name} with the client (case {$file->case_ref})");
+
+        return back()->with('success', $shared
+            ? "{$file->file_name} is now visible to the client in the client portal."
+            : "{$file->file_name} is no longer visible to the client.");
     }
 
     /**

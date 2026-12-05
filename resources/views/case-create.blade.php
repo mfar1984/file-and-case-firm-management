@@ -46,18 +46,30 @@
                 if (session()->hasOldInput()) {
                     $initPlaintiffs = collect(old('plaintiffs', []))->map($partyRow)->values();
                     $initDefendants = collect(old('defendants', []))->map($partyRow)->values();
+                } elseif (! isset($case) && ! empty($relatedPrefill)) {
+                    // Opened from another case: its parties, our clients still linked.
+                    $initPlaintiffs = collect($relatedPrefill['plaintiffs']);
+                    $initDefendants = collect($relatedPrefill['defendants']);
                 } elseif (isset($case)) {
-                    $initPlaintiffs = $case->parties->where('party_type', 'plaintiff')->map($savedRow)->values();
-                    $initDefendants = $case->parties->where('party_type', 'defendant')->map($savedRow)->values();
+                    // Older cases may store 'applicant' / 'respondent': load them too, so saving keeps them.
+                    $initPlaintiffs = $case->parties->whereIn('party_type', ['plaintiff', 'applicant'])->map($savedRow)->values();
+                    $initDefendants = $case->parties->whereIn('party_type', ['defendant', 'respondent'])->map($savedRow)->values();
                 } else {
                     $initPlaintiffs = collect();
                     $initDefendants = collect();
                 }
                 $caseTemplate = $caseTemplate ?? null;
-                $initClientSide = old('client_side', $case->client_side ?? ($caseTemplate->client_side ?? ''));
-                $initClientRole = old('client_role', $case->client_role ?? ($caseTemplate->client_role ?? ''));
-                $tplSectionId = $caseTemplate ? optional($sectionTypes->firstWhere('code', $caseTemplate->section_code))->id : null;
-                $tplCaseTypeId = $caseTemplate ? optional($caseTypes->firstWhere('code', $caseTemplate->case_type_code))->id : null;
+                // A related case (appeal, bankruptcy, ...) decides the side and roles; a chosen
+                // case template decides section, case type and jurisdiction.
+                $rel = isset($case) ? null : ($relatedPrefill ?? null);
+                // With a related case the side never falls back to the template: our clients were
+                // placed using the related case's side (or none, for older cases).
+                $initClientSide = old('client_side', $case->client_side ?? ($rel ? ($rel['client_side'] ?? '') : ($caseTemplate->client_side ?? '')));
+                $initClientRole = old('client_role', $case->client_role ?? ($rel ? ($rel['client_role'] ?? '') : ($caseTemplate->client_role ?? '')));
+                // A template only overrides the values it defines.
+                $tplSectionId = ($caseTemplate?->section_code ? optional($sectionTypes->firstWhere('code', $caseTemplate->section_code))->id : null) ?? ($rel['section'] ?? null);
+                $tplCaseTypeId = ($caseTemplate?->case_type_code ? optional($caseTypes->firstWhere('code', $caseTemplate->case_type_code))->id : null) ?? ($rel['case_type_id'] ?? null);
+                $relatedQuery = $rel ? http_build_query(['related_to' => $relatedCase->id, 'relation' => $relationType]) : '';
                 $prefillDoc = old('initiating_document', isset($case) ? $case->initiating_document : ($caseTemplate->initiating_document ?? null));
             @endphp
             <form method="POST" action="{{ isset($case) ? route('case.update', $case->id) : route('case.store') }}" enctype="multipart/form-data" class="space-y-0" x-data="{
@@ -89,7 +101,7 @@
                 })->values() : []),
                 // Section-dependent party sides and roles (config/legal.php)
                 roleConfig: @js(config('legal.party_roles')),
-                sectionCode: @js(isset($case) ? $case->sectionCode() : (optional($sectionTypes->firstWhere('id', old('section')))->code ?? ($caseTemplate->section_code ?? null))),
+                sectionCode: @js(isset($case) ? $case->sectionCode() : (optional($sectionTypes->firstWhere('id', old('section')))->code ?? ($caseTemplate->section_code ?? ($rel['section_code'] ?? null)))),
                 clientRole: @js($initClientRole),
                 clientSide: @js($initClientSide),
                 get sides() {
@@ -109,14 +121,26 @@
                 setClientSide(side) {
                     if (side === this.clientSide) return;
                     const previous = this.clientSide;
+                    const linked = list => list.some(p => p.client_id);
+                    // First choice on an older case: if our clients were stored on the other
+                    // side, move both lists so they stay on our side.
+                    const swap = previous
+                        || (side === 'applicant' && linked(this.defendants) && !linked(this.plaintiffs))
+                        || (side === 'respondent' && linked(this.plaintiffs) && !linked(this.defendants));
                     this.clientSide = side;
-                    if (previous) {
+                    if (swap) {
                         // Our clients stay ours: move both lists to the other side.
                         [this.plaintiffs, this.defendants] = [this.defendants, this.plaintiffs];
                         this.plaintiffs.forEach(p => { if (!this.sides.applicant.roles.includes(p.role)) p.role = this.defaultRole('applicant'); });
                         this.defendants.forEach(p => { if (!this.sides.respondent.roles.includes(p.role)) p.role = this.defaultRole('respondent'); });
                     }
                     if (this.clientRole && !this.sides[side].roles.includes(this.clientRole)) this.clientRole = '';
+                    this.unlinkOpposing();
+                },
+                // Only our side links to client records; opposing parties are typed in.
+                unlinkOpposing() {
+                    if (!this.clientSide) return;
+                    this[this.oppKey].forEach(p => { p.client_id = null; });
                 },
                 // Client picker (our side)
                 clientList: @js($clients->map->toCaseOption()->values()),
@@ -180,6 +204,7 @@
                 conflictLoading: false,
                 conflictTimer: null,
                 init() {
+                    this.unlinkOpposing();
                     this.$watch('plaintiffs', () => this.queueConflictCheck(), { deep: true });
                     this.$watch('defendants', () => this.queueConflictCheck(), { deep: true });
                     this.$watch('clientSide', () => this.queueConflictCheck());
@@ -283,6 +308,34 @@
                     @method('PUT')
                 @endif
 
+                @if($rel)
+                <!-- Opened from another case -->
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-sm mb-6 text-xs text-gray-700">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="material-icons text-amber-600">call_split</span>
+                        <span class="font-semibold">Related to case</span>
+                        <a href="{{ route('case.show', $relatedCase->id) }}" target="_blank" class="text-blue-600 hover:underline font-medium">{{ $relatedCase->case_number }}</a>
+                        <span class="text-gray-500 truncate max-w-xs">{{ $relatedCase->title }}</span>
+                        <label for="relation-type-picker" class="ml-2 text-gray-600">Type</label>
+                        <select id="relation-type-picker" class="no-override px-2 py-1 border border-amber-300 rounded-sm text-xs bg-white"
+                                @change="(plaintiffs.length || defendants.length) && !confirm(@js('Change the type? The parties will be filled in again from case '.$relatedCase->case_number.'.'))
+                                    ? $event.target.value = @js($relationType)
+                                    : window.location = @js(route('case.create')) + '?' + [@js($caseTemplate ? 'template='.$caseTemplate->id : ''), 'related_to={{ $relatedCase->id }}&relation=' + $event.target.value].filter(Boolean).join('&')">
+                            @foreach(\App\Support\CaseRelation::TYPES as $key => $label)
+                                <option value="{{ $key }}" @selected($relationType === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <a href="{{ route('case.create', $caseTemplate ? ['template' => $caseTemplate->id] : []) }}" class="ml-auto text-gray-500 hover:text-red-600 hover:underline">Remove link</a>
+                    </div>
+                    <p class="mt-2 text-gray-600">Parties, section and court are filled in from {{ $relatedCase->case_number }}: our clients stay linked, the other side is copied as typed-in parties. Check them before saving.
+                        @unless($caseTemplate) No workflow starts automatically for a related case: choose a case template above, or start one from the case page.@endunless
+                    </p>
+                    <input type="hidden" name="related_case_id" value="{{ $relatedCase->id }}">
+                    <input type="hidden" name="relation_type" value="{{ $relationType }}">
+                    <input type="hidden" name="case_description" value="{{ old('case_description', $rel['description']) }}">
+                </div>
+                @endif
+
                 @if(!isset($case) && isset($caseTemplates) && $caseTemplates->count())
                 <!-- Start from template -->
                 <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-sm mb-6">
@@ -292,7 +345,7 @@
                         <select id="case-template-picker" class="no-override px-3 py-2 border border-indigo-300 rounded-sm text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[18rem]"
                                 @change="(plaintiffs.length || defendants.length) && !confirm('Load this template? The parties you added will be cleared.')
                                     ? $event.target.value = @js((string) ($caseTemplate->id ?? ''))
-                                    : window.location = @js(route('case.create')) + ($event.target.value ? '?template=' + $event.target.value : '')">
+                                    : window.location = @js(route('case.create')) + '?' + [($event.target.value ? 'template=' + $event.target.value : ''), @js($relatedQuery)].filter(Boolean).join('&')">
                             <option value="">- No template (blank form) -</option>
                             @foreach($caseTemplates as $t)
                                 <option value="{{ $t->id }}" @selected($caseTemplate && $caseTemplate->id === $t->id)>{{ $t->name }}</option>
@@ -355,7 +408,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Person In Charge *</label>
-                            <input type="text" name="person_in_charge" value="{{ old('person_in_charge', $case->person_in_charge ?? '') }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Ahmad bin Ali" required>
+                            <input type="text" name="person_in_charge" value="{{ old('person_in_charge', $case->person_in_charge ?? ($rel['person_in_charge'] ?? '')) }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Ahmad bin Ali" required>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Court Reference</label>
@@ -546,7 +599,7 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Jurisdiction</label>
                             <select name="jurisdiction" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                @php $jur = old('jurisdiction', $case->jurisdiction ?? ($caseTemplate->jurisdiction ?? '')); @endphp
+                                @php $jur = old('jurisdiction', $case->jurisdiction ?? ($caseTemplate->jurisdiction ?? ($rel['jurisdiction'] ?? ''))); @endphp
                                 <option value="">Select jurisdiction...</option>
                                 <option value="mahkamah_persekutuan" {{ $jur=='mahkamah_persekutuan' ? 'selected' : '' }}>Mahkamah Persekutuan</option>
                                 <option value="mahkamah_rayuan" {{ $jur=='mahkamah_rayuan' ? 'selected' : '' }}>Mahkamah Rayuan</option>
@@ -1040,10 +1093,10 @@
                                             <td class="px-3 py-2 text-center align-middle">
                                                 <template x-if="document.existing">
                                                     <div class="inline-flex items-center justify-center gap-2" style="align-items: center !important;">
-                                                        <a :href="'/file-management/'+document.id+'/download'" class="flex items-center justify-center w-6 h-6 text-blue-600 hover:text-blue-800" title="Download" style="align-items: center !important; display: flex !important;">
+                                                        <a :href="'/file-management/download/'+document.id" class="flex items-center justify-center w-6 h-6 text-blue-600 hover:text-blue-800" title="Download" style="align-items: center !important; display: flex !important;">
                                                             <span class="material-icons text-[18px]" style="vertical-align: middle !important; line-height: 1 !important; display: block !important; margin: auto !important;">download</span>
                                                         </a>
-                                                        <button type="button" @click="if(await appConfirm('Delete this file?')) { fetch('/file-management/'+document.id, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json' } }).then(() => location.reload()) }" class="flex items-center justify-center w-6 h-6 text-red-600 hover:text-red-800" title="Delete" style="align-items: center !important; display: flex !important;">
+                                                        <button type="button" @click="if(await appConfirm('Delete this file?')) { fetch('/file-management/'+document.id, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': window.document.querySelector('meta[name=csrf-token]').content, 'Content-Type': 'application/json' } }).then(() => location.reload()) }" class="flex items-center justify-center w-6 h-6 text-red-600 hover:text-red-800" title="Delete" style="align-items: center !important; display: flex !important;">
                                                             <span class="material-icons text-[18px]" style="vertical-align: middle !important; line-height: 1 !important; display: block !important; margin: auto !important;">delete</span>
                                                         </button>
                                                     </div>
@@ -1116,7 +1169,7 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Priority Level</label>
                             <select name="priority_level" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                @php $prio = old('priority_level', $case->priority_level ?? ($caseTemplate->priority_level ?? 'medium')); @endphp
+                                @php $prio = old('priority_level', $case->priority_level ?? ($caseTemplate->priority_level ?? ($rel['priority_level'] ?? 'medium'))); @endphp
                                 <option value="low" {{ $prio=='low' ? 'selected' : '' }}>Low</option>
                                 <option value="medium" {{ $prio=='medium' ? 'selected' : '' }}>Medium</option>
                                 <option value="high" {{ $prio=='high' ? 'selected' : '' }}>High</option>

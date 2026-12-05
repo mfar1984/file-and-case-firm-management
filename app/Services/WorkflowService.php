@@ -64,6 +64,12 @@ class WorkflowService
             return null;
         }
 
+        // A related case (appeal, bankruptcy, ...) only gets the workflow of its chosen case
+        // template: the section's usual workflow (e.g. a full civil claim) would not fit it.
+        if ($case->related_case_id && ! $case->case_template_id) {
+            return null;
+        }
+
         $templates = WorkflowTemplate::withoutGlobalScope(FirmScope::class)
             ->where('firm_id', $case->firm_id)->active()->with('steps');
 

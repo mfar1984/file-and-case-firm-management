@@ -15,7 +15,11 @@
                         <span class="material-icons mr-2 text-purple-600">folder</span>
                         <h1 class="text-lg md:text-xl font-bold text-gray-800">Case Details</h1>
                     </div>
-                    <p class="text-xs text-gray-500 mt-1 ml-8">Case Reference: {{ $case->case_number ?? 'N/A' }}</p>
+                    <p class="text-xs text-gray-500 mt-1 ml-8">Case Reference: {{ $case->case_number ?? 'N/A' }}
+                        @if($case->relatedFrom)
+                            <a href="#related" class="ml-2 inline-flex items-center text-[11px] text-purple-700 hover:underline"><span class="material-icons text-xs mr-0.5">call_split</span>{{ \App\Support\CaseRelation::short($case->relation_type) }} · {{ $case->relatedFrom->case_number }}</a>
+                        @endif
+                    </p>
                 </div>
                 <div class="flex space-x-2">
                     <a href="{{ route('case.edit', $case->id) }}" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-sm text-xs font-medium flex items-center" style="border-radius: 2px !important;">
@@ -516,7 +520,10 @@
                         </div>
                     </div>
 
-                    @include('partials.case-disbursements')
+                    {{-- Vouchers and bills are internal: not shown to portal clients. --}}
+                    @if(\App\Support\ClientPortal::restrictedCaseIds() === null)
+                        @include('partials.case-disbursements')
+                    @endif
 
                     @include('partials.case-client-account')
                 </div>
@@ -526,6 +533,9 @@
 
             <!-- Court judgment -->
             @include('partials.case-judgment')
+
+            <!-- Related cases -->
+            @include('partials.case-related')
 
             <!-- Workflow -->
             @include('partials.case-workflow')
@@ -639,15 +649,23 @@
                                     <span class="material-icons text-xs mr-1">mark_email_read</span>Closing Letter
                                 </button>
                             @endcan
+                            @can('upload-files')
                             <button @click="$dispatch('open-modal', 'file-management')" class="bg-white text-blue-600 px-3 py-1 rounded-sm text-xs font-medium flex items-center hover:bg-gray-50 transition-colors" style="border-radius: 2px !important;">
                                 <span class="material-icons text-xs mr-1">cloud_upload</span>
                                 Upload File
                             </button>
+                            @endcan
                         </div>
                     </div>
                 </div>
                 <div class="p-4">
-                    @php $currentFiles = $case->files->where('is_latest', true)->sortByDesc('created_at'); @endphp
+                    @php
+                        $currentFiles = $case->files->where('is_latest', true)->sortByDesc('created_at');
+                        $portalViewer = \App\Support\ClientPortal::restrictedCaseIds() !== null;
+                    @endphp
+                    @if(! $portalViewer && $currentFiles->count() > 0)
+                        <p class="text-[11px] text-gray-500 mb-3 flex items-center"><span class="material-icons text-xs mr-1">info</span>Clients with portal access only see documents marked <span class="mx-1 inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold" style="border-radius: 2px">Shared with client</span>.</p>
+                    @endif
                     @if($currentFiles->count() > 0)
                         <div class="space-y-3">
                             @foreach($currentFiles as $file)
@@ -657,6 +675,7 @@
                                     <div>
                                         <p class="text-[11px] font-medium text-gray-900">{{ $file->file_name ?? 'Document' }}
                                             @if($file->version > 1)<span class="ml-1 inline-block px-1.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-semibold" style="border-radius: 2px">v{{ $file->version }}</span>@endif
+                                            @if(! $portalViewer && $file->shared_with_client)<span class="ml-1 inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-semibold" style="border-radius: 2px">Shared with client</span>@endif
                                         </p>
                                         <p class="text-[11px] text-gray-500">{{ $file->fileType->description ?? 'Document' }} • Uploaded {{ $file->created_at->format('d M Y') }}</p>
                                     </div>
@@ -665,9 +684,11 @@
                                     <a href="{{ route('file-management.view', hash('sha256', $file->id . '|' . $file->file_path . '|' . config('app.key'))) }}" target="_blank" class="p-1 bg-blue-50 rounded-sm hover:bg-blue-100 border border-blue-100" title="View" style="border-radius: 2px !important;">
                                         <span class="material-icons text-blue-600 text-xs">visibility</span>
                                     </a>
+                                    @can('download-files')
                                     <a href="{{ route('file-management.download', $file->id) }}" class="p-1 bg-green-50 rounded-sm hover:bg-green-100 border border-green-100" title="Download" style="border-radius: 2px !important;">
                                         <span class="material-icons text-green-600 text-xs">download</span>
                                     </a>
+                                    @endcan
                                     <button type="button" @click="$dispatch('file-versions', { mode: 'history', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-1 bg-indigo-50 rounded-sm hover:bg-indigo-100 border border-indigo-100" title="Version history" style="border-radius: 2px !important;">
                                         <span class="material-icons text-indigo-600 text-xs">history</span>
                                     </button>
@@ -675,7 +696,17 @@
                                         <button type="button" @click="$dispatch('file-versions', { mode: 'upload', id: {{ $file->id }}, name: @js($file->file_name) })" class="p-1 bg-amber-50 rounded-sm hover:bg-amber-100 border border-amber-100" title="Upload new version" style="border-radius: 2px !important;">
                                             <span class="material-icons text-amber-600 text-xs">upload_file</span>
                                         </button>
+                                        <form action="{{ route('file-management.share', $file->id) }}" method="POST" class="inline"
+                                              data-confirm="{{ $file->shared_with_client ? 'Stop showing this document to the client in the client portal?' : 'Show this document (all versions) to the client in the client portal?' }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="shared_with_client" value="{{ $file->shared_with_client ? 0 : 1 }}">
+                                            <button type="submit" class="p-1 {{ $file->shared_with_client ? 'bg-green-100 border-green-200 hover:bg-green-200' : 'bg-gray-50 border-gray-200 hover:bg-gray-100' }} rounded-sm border" title="{{ $file->shared_with_client ? 'Shared with client: click to stop sharing' : 'Share with client (client portal)' }}" style="border-radius: 2px !important;">
+                                                <span class="material-icons {{ $file->shared_with_client ? 'text-green-700' : 'text-gray-500' }} text-xs">{{ $file->shared_with_client ? 'visibility' : 'visibility_off' }}</span>
+                                            </button>
+                                        </form>
                                     @endcan
+                                    @can('delete-files')
                                     <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                         @csrf
                                         @method('DELETE')
@@ -683,6 +714,7 @@
                                             <span class="material-icons text-red-600 text-xs">delete</span>
                                         </button>
                                     </form>
+                                    @endcan
                                 </div>
                             </div>
                             @endforeach
@@ -1385,6 +1417,11 @@
                                     </div>
                                 </div>
 
+                                <label class="flex items-start gap-2 text-xs text-gray-700">
+                                    <input type="checkbox" name="shared_with_client" value="1" class="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span>Share with client <span class="block text-[11px] text-gray-500">Clients with portal access will see these files on their case. Leave unticked for internal documents.</span></span>
+                                </label>
+
                                 <div class="flex justify-end">
                                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-sm text-xs font-medium" style="border-radius: 2px !important;">
                                         Upload Files
@@ -1410,12 +1447,17 @@
                                             </div>
                                         </div>
                                         <div class="flex space-x-2">
+                                            @can('download-files')
                                             <a href="{{ route('file-management.download', $file->id) }}" class="p-1 bg-blue-50 rounded-sm hover:bg-blue-100 border border-blue-100" title="Download" style="border-radius: 2px !important;">
                                                 <span class="material-icons text-blue-600 text-xs">download</span>
                                             </a>
+                                            @endcan
+                                            @can('checkout-files')
                                             <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-1 bg-purple-50 rounded-sm hover:bg-purple-100 border border-purple-100" title="Change Status" style="border-radius: 2px !important;">
                                                 <span class="material-icons text-purple-600 text-xs">swap_horiz</span>
                                             </button>
+                                            @endcan
+                                            @can('delete-files')
                                             <form action="{{ route('file-management.destroy', $file->id) }}" method="POST" class="inline" data-confirm="Are you sure you want to delete this file?">
                                                 @csrf
                                                 @method('DELETE')
@@ -1423,6 +1465,7 @@
                                                     <span class="material-icons text-red-600 text-xs">delete</span>
                                                 </button>
                                             </form>
+                                            @endcan
                                         </div>
                                     </div>
                                     @endforeach

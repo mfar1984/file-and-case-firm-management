@@ -43,7 +43,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="p-4 bg-gray-50 border border-gray-200 rounded-sm">
                     <div class="flex items-center font-semibold text-gray-800 mb-1"><span class="material-icons text-blue-600 text-base mr-2">folder</span>Kes anda</div>
-                    <p>Anda hanya nampak kes di mana firma mewakili anda: status, tarikh penting dan dokumen yang difailkan dalam kes itu.</p>
+                    <p>Anda hanya nampak kes di mana firma mewakili anda: status, tarikh penting dan dokumen yang dikongsi oleh firma dengan anda.</p>
                 </div>
                 <div class="p-4 bg-gray-50 border border-gray-200 rounded-sm">
                     <div class="flex items-center font-semibold text-gray-800 mb-1"><span class="material-icons text-blue-600 text-base mr-2">lock</span>Kata laluan</div>
@@ -110,7 +110,7 @@
                 <ul class="list-disc ml-5 space-y-1">
                     <li>Klien tidak dapat login secara automatik. Beri akses di halaman klien, bahagian <strong>Portal Access</strong> (butang <strong>Give portal access</strong>), atau tanda kotak portal semasa daftar klien. Perlu e-mel yang sah.</li>
                     <li>Klien menerima pautan untuk menetapkan kata laluan sendiri. Tiada kata laluan dipaparkan atau dihantar melalui e-mel.</li>
-                    <li>Klien hanya nampak kes di mana dia dipautkan sebagai klien kita, termasuk <strong>semua dokumen</strong> yang difailkan dalam kes itu. Sekat akses bila-bila masa.</li>
+                    <li>Klien hanya nampak kes di mana dia dipautkan sebagai klien kita, tetapi hanya dokumen yang ditanda <strong>Shared with client</strong>. Tandakan kotak itu semasa muat naik, atau tekan butang kongsi pada senarai dokumen di halaman kes atau File Management. Tetapan ini meliputi semua versi dokumen. Dokumen dalaman, surat yang dijana dan lampiran workflow tidak dikongsi kecuali ditanda. Sekat akses bila-bila masa.</li>
                 </ul>
             </div>
         </div>

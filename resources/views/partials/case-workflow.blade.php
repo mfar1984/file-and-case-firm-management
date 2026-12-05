@@ -11,7 +11,8 @@
     $kycClientForSteps = $kycClient ?? null;
     // Add-on stage offered on the enforcement step (e.g. "Penguatkuasaan Penghakiman")
     $enforcementTemplate = $workflowTemplates->first(fn ($t) => ! $t->section_code && str_starts_with(mb_strtolower($t->name), 'penguatkuasaan'));
-    $stepShortcuts = function ($step) use ($latestLetter, $fileViewUrl, $kycClientForSteps, $canEdit, $enforcementTemplate) {
+    $canOpenRelated = auth()->user()->can('create-cases');
+    $stepShortcuts = function ($step) use ($latestLetter, $fileViewUrl, $kycClientForSteps, $canEdit, $enforcementTemplate, $case, $canOpenRelated) {
         $t = mb_strtolower($step->title);
         $out = [];
         $letter = match (true) {
@@ -41,6 +42,21 @@
         }
         if ($canEdit && $enforcementTemplate && $step->isOpen() && (str_contains($t, 'penguatkuasaan penghakiman') || str_contains($t, 'enforcement of judgment'))) {
             $out[] = ['label' => 'Add enforcement steps', 'icon' => 'playlist_add', 'append' => $enforcementTemplate->id];
+        }
+        // Appeals and insolvency petitions are separate proceedings with their own case number.
+        $key = (string) $step->step_key;
+        $relation = match (true) {
+            str_starts_with($key, 'appeal') || str_contains($t, 'notis rayuan') || str_contains($t, 'notice of appeal') => 'appeal',
+            str_starts_with($key, 'insolvency') || str_contains($t, 'kebankrapan') || str_contains($t, 'penggulungan') => 'bankruptcy',
+            default => null,
+        };
+        if ($relation && $step->status !== 'skipped') {
+            $existing = $case->relatedCases->first(fn ($c) => $relation === 'appeal' ? $c->relation_type === 'appeal' : in_array($c->relation_type, ['bankruptcy', 'winding_up'], true));
+            if ($existing) {
+                $out[] = ['label' => \App\Support\CaseRelation::short($existing->relation_type) . ' case ' . $existing->case_number, 'icon' => 'call_split', 'href' => route('case.show', $existing->id)];
+            } elseif ($canOpenRelated && $step->status !== 'waiting') {
+                $out[] = ['label' => $relation === 'appeal' ? 'Open appeal case' : 'Open bankruptcy / winding-up case', 'icon' => 'call_split', 'href' => route('case.create', ['related_to' => $case->id, 'relation' => $relation])];
+            }
         }
         if ($step->records_judgment && $step->status === 'done') {
             $out[] = ['label' => 'Judgment record', 'icon' => 'gavel', 'href' => '#judgment'];
