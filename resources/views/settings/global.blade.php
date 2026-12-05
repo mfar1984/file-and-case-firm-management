@@ -5,9 +5,51 @@
 @endsection
 
 @section('content')
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full space-y-6">
-    <!-- Firm Information Section -->
+@php
+    // One tab per section; only the sections this user may manage. The hash (#email) opens a tab,
+    // so links such as #working-days and #weather-settings keep working.
+    $settingsTabs = collect([
+        ['id' => 'firm', 'label' => 'Firm Information', 'icon' => 'business', 'show' => true],
+        ['id' => 'system', 'label' => 'System', 'icon' => 'settings', 'show' => auth()->user()->can('manage-system-settings')],
+        ['id' => 'working-days', 'label' => 'Working Days & Holidays', 'icon' => 'event_busy', 'show' => true],
+        ['id' => 'email', 'label' => 'Email', 'icon' => 'email', 'show' => auth()->user()->can('manage-email-settings')],
+        ['id' => 'weather-settings', 'label' => 'Weather', 'icon' => 'wb_sunny', 'show' => auth()->user()->can('manage-weather-settings')],
+        ['id' => 'security', 'label' => 'Security', 'icon' => 'security', 'show' => auth()->user()->can('manage-security-settings')],
+        ['id' => 'api-security', 'label' => 'API Security', 'icon' => 'api', 'show' => auth()->user()->can('manage-security-settings')],
+        ['id' => 'opening-balance', 'label' => 'Opening Balance', 'icon' => 'account_balance', 'show' => true],
+    ])->where('show', true)->values();
+@endphp
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full space-y-6"
+     x-data="{
+        tab: @js($settingsTabs->first()['id']),
+        ids: @js($settingsTabs->pluck('id')),
+        init() {
+            this.fromHash();
+            window.addEventListener('hashchange', () => this.fromHash());
+        },
+        fromHash() {
+            const id = window.location.hash.slice(1);
+            if (this.ids.includes(id)) this.tab = id;
+        },
+        go(id) {
+            this.tab = id;
+            history.replaceState(null, '', '#' + id);
+        }
+     }">
     <div class="bg-white rounded shadow-md border border-gray-300">
+        <nav class="flex flex-wrap" role="tablist" aria-label="Global settings">
+            @foreach($settingsTabs as $t)
+                <button type="button" role="tab" class="no-override flex items-center whitespace-nowrap px-4 py-3 text-xs font-medium border-b-2 -mb-px"
+                        :class="tab === @js($t['id']) ? 'border-blue-600 text-blue-700 bg-blue-50/50' : 'border-transparent text-gray-600 hover:text-gray-800 hover:bg-gray-50'"
+                        :aria-selected="tab === @js($t['id'])" @click="go(@js($t['id']))">
+                    <span class="material-icons text-sm mr-1.5">{{ $t['icon'] }}</span>{{ $t['label'] }}
+                </button>
+            @endforeach
+        </nav>
+    </div>
+
+    <!-- Firm Information Section -->
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'firm'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-blue-600">business</span>
@@ -191,7 +233,7 @@
 
     @can('manage-system-settings')
     <!-- System Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'system'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-green-600">settings</span>
@@ -388,11 +430,13 @@
     </div>
     @endcan
 
-    @include('settings.partials.working-calendar')
+    <div x-show="tab === 'working-days'" x-cloak role="tabpanel">
+        @include('settings.partials.working-calendar')
+    </div>
 
     @can('manage-email-settings')
     <!-- Email Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'email'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-purple-600">email</span>
@@ -557,7 +601,7 @@
 
     @can('manage-weather-settings')
     <!-- Weather Settings Section -->
-    <div id="weather-settings" class="bg-white rounded shadow-md border border-gray-300 scroll-mt-4">
+    <div id="weather-settings" class="bg-white rounded shadow-md border border-gray-300 scroll-mt-4" x-show="tab === 'weather-settings'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-blue-600">wb_sunny</span>
@@ -798,7 +842,7 @@
 
     @can('manage-security-settings')
     <!-- Security Settings Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'security'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-red-600">security</span>
@@ -960,7 +1004,7 @@
 
     @can('manage-security-settings')
     <!-- API Security Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'api-security'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center">
                 <span class="material-icons mr-2 text-green-600">api</span>
@@ -1172,7 +1216,7 @@
     @endcan
 
     <!-- Opening Balance Section -->
-    <div class="bg-white rounded shadow-md border border-gray-300">
+    <div class="bg-white rounded shadow-md border border-gray-300" x-show="tab === 'opening-balance'" x-cloak role="tabpanel">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex items-center justify-between">
                 <div class="flex items-center">
