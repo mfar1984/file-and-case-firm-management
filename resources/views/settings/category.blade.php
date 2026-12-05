@@ -7,7 +7,7 @@
 @section('content')
     <script id="sectionTypesJson" type="application/json">@json($sectionTypes)</script>
 
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 max-w-7xl mx-auto" x-data="{
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full" x-data="{
     showTypeModal: false,
     showTaxCategoryModal: false,
     showStatusModal: false,

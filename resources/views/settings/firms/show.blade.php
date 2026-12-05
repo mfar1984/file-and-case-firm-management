@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 @endphp
 
 @section('content')
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 max-w-7xl mx-auto">
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full">
     <!-- Success/Error Messages -->
     @if(session('success'))
         <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">

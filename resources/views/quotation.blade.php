@@ -40,7 +40,7 @@
 </style>
 
 <div class="quotation-management-style">
-    <div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 max-w-7xl mx-auto">
+    <div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full">
         <div class="bg-white rounded shadow-md border border-gray-300">
             <div class="page-header">
                 <div class="flex flex-col md:flex-row md:justify-between md:items-start space-y-4 md:space-y-0">

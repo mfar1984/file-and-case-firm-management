@@ -5,7 +5,7 @@
 @endsection
 
 @section('content')
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 max-w-7xl mx-auto space-y-6">
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full space-y-6">
     <!-- Firm Information Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">

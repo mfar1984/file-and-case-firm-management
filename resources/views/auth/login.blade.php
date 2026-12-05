@@ -1,5 +1,5 @@
 <x-guest-layout>
-    <div class="min-h-screen flex flex-col items-center justify-center bg-gray-100" x-data="{ showDisclaimer:false, showPrivacy:false, showTerms:false, showEmailVerificationAlert:{{ session('email_verification_required') || $errors->has('username') ? 'true' : 'false' }} }">
+    <div class="min-h-screen flex flex-col items-center justify-center bg-gray-100" x-data="{ showDisclaimer:false, showPrivacy:false, showTerms:false, showEmailVerificationAlert:{{ session('email_verification_required') || str_contains($errors->first('username'), 'not verified') ? 'true' : 'false' }} }">
         <div class="bg-white p-6 rounded-base shadow-lg w-96 text-center">
             <!-- Logo -->
             <div class="mb-4">

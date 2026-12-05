@@ -157,7 +157,7 @@
         color: #333;
     }
 </style>
-<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 max-w-7xl mx-auto">
+<div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full">
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="px-4 md:px-6 py-4 border-b border-gray-200 flex items-center justify-between">
             <div class="flex items-center">
