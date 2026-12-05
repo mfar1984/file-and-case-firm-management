@@ -3,6 +3,42 @@
     $workflow = $case->workflow;
     $canEdit = auth()->user()->can('edit-cases');
     $fmt = fn ($d) => $d ? $d->format('d M Y') : '';
+
+    // Shortcuts from a step to the screen where the work is done, matched on the step title
+    // (firms can rename steps, so this is a best-effort match).
+    $latestLetter = fn ($title) => $case->files->where('is_latest', true)->where('description', $title)->sortByDesc('created_at')->first();
+    $fileViewUrl = fn ($f) => route('file-management.view', hash('sha256', $f->id . '|' . $f->file_path . '|' . config('app.key')));
+    $kycClientForSteps = $kycClient ?? null;
+    $stepShortcuts = function ($step) use ($latestLetter, $fileViewUrl, $kycClientForSteps, $canEdit) {
+        $t = mb_strtolower($step->title);
+        $out = [];
+        $letter = match (true) {
+            str_contains($t, 'engagement') || str_contains($t, 'warrant to act') || str_contains($t, 'surat pelantikan') => ['engagement', 'Letter of Engagement'],
+            str_contains($t, 'surat tutup') || str_contains($t, 'closing letter') => ['closing', 'Closing Letter'],
+            default => null,
+        };
+        if ($letter) {
+            $file = $latestLetter($letter[1]);
+            if ($file) {
+                $out[] = ['label' => 'View letter (' . $file->created_at->format('d M Y') . ')', 'icon' => 'visibility', 'href' => $fileViewUrl($file), 'blank' => true];
+            }
+            if ($canEdit) {
+                $out[] = ['label' => $file ? 'Generate new' : 'Generate letter', 'icon' => $letter[0] === 'engagement' ? 'handshake' : 'mark_email_read', 'dispatch' => $letter[0]];
+            }
+        }
+        if (str_contains($t, 'kyc') || str_contains($t, 'cdd')) {
+            $out[] = $kycClientForSteps
+                ? ['label' => 'Open client KYC', 'icon' => 'verified_user', 'href' => route('client.show', $kycClientForSteps->id) . '#kyc']
+                : ['label' => 'Client not linked: add IC/passport to the client party', 'icon' => 'info', 'muted' => true];
+        }
+        if (str_contains($t, 'dokumen asal') || str_contains($t, 'original document')) {
+            $out[] = ['label' => 'Original documents', 'icon' => 'inventory_2', 'href' => '#originals'];
+        }
+        if (str_contains($t, 'akaun klien') || str_contains($t, 'client account')) {
+            $out[] = ['label' => 'Client account', 'icon' => 'account_balance_wallet', 'href' => '#client-account'];
+        }
+        return $out;
+    };
     if ($workflow) {
         $steps = $workflow->steps;
         $byId = $steps->keyBy('id');
@@ -159,6 +195,20 @@
                                 @endif
                                 @if($step->notes)
                                     <p class="text-[11px] text-gray-700 mt-1"><span class="material-icons text-gray-400 mr-0.5">sticky_note_2</span>{{ $step->notes }}</p>
+                                @endif
+                                @php $shortcuts = $stepShortcuts($step); @endphp
+                                @if($shortcuts)
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                        @foreach($shortcuts as $sc)
+                                            @if(! empty($sc['muted']))
+                                                <span class="inline-flex items-center text-[11px] text-gray-500"><span class="material-icons text-[13px] mr-0.5">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</span>
+                                            @elseif(! empty($sc['dispatch']))
+                                                <button type="button" @click="$dispatch('open-letter', '{{ $sc['dispatch'] }}')" class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100" style="border-radius: 2px"><span class="material-icons text-[13px] mr-1">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</button>
+                                            @else
+                                                <a href="{{ $sc['href'] }}" @if(! empty($sc['blank'])) target="_blank" @endif class="inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100" style="border-radius: 2px"><span class="material-icons text-[13px] mr-1">{{ $sc['icon'] }}</span>{{ $sc['label'] }}</a>
+                                            @endif
+                                        @endforeach
+                                    </div>
                                 @endif
                                 @if($step->status !== 'pending')
                                     <p class="text-[11px] text-gray-500 mt-1">
