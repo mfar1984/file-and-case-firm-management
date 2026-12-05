@@ -56,7 +56,7 @@ class UserCreationService
         ]);
 
         // Assign client role
-        $user->assignRole('client');
+        $user->assignRole('Client');
 
         // Send email verification notification
         if (EmailConfigurationService::isEmailConfigured()) {
@@ -148,7 +148,7 @@ class UserCreationService
         ]);
 
         // Assign partner role
-        $user->assignRole('partner');
+        $user->assignRole('Partner');
 
         // Send email verification notification
         if (EmailConfigurationService::isEmailConfigured()) {

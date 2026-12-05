@@ -57,7 +57,7 @@ class DefaultWorkflowTemplates
     {
         return [
             [
-                'name' => 'Litigasi Sivil - Plaintif', 'section' => 'CA', 'role' => 'Plaintiff',
+                'name' => 'Litigasi Sivil - Plaintif', 'section' => 'CA', 'side' => 'applicant', 'role' => 'Plaintiff',
                 'description' => 'Anak guam menyaman (Plaintif).',
                 'steps' => array_merge(self::intake(), [
                     ['search', 'Pra-Tindakan', 'Carian SSM / Insolvensi / Tanah', null, null, null, false],
@@ -73,7 +73,7 @@ class DefaultWorkflowTemplates
                 ], self::civilCommon(), self::closing('6 tahun (12 tahun jika penghakiman belum dikuatkuasakan)')),
             ],
             [
-                'name' => 'Litigasi Sivil - Defendan', 'section' => 'CA', 'role' => 'Defendant',
+                'name' => 'Litigasi Sivil - Defendan', 'section' => 'CA', 'side' => 'respondent', 'role' => 'Defendant',
                 'description' => 'Anak guam disaman (Defendan).',
                 'steps' => array_merge(self::intake(), [
                     ['writ_received', 'Penerimaan Saman', 'Rekod tarikh terima Writ / Saman & semak had masa (Limitation)', 'Tandakan selesai dengan tarikh Writ diterima: tarikh akhir seterusnya dikira dari tarikh ini.', null, null, false],
@@ -124,7 +124,7 @@ class DefaultWorkflowTemplates
                 ], self::closing('6 tahun')),
             ],
             [
-                'name' => 'Probet - Ada Wasiat', 'section' => 'PB', 'role' => 'Wasi (Executor)',
+                'name' => 'Probet - Ada Wasiat', 'section' => 'PB', 'side' => 'applicant', 'role' => 'Wasi (Executor)',
                 'description' => 'Permohonan Geran Probet di Mahkamah Tinggi.',
                 'steps' => array_merge(self::intake(), [
                     ['assets', 'Permohonan', 'Kumpul senarai aset & liabiliti si mati', null, null, null, false],
@@ -136,7 +136,7 @@ class DefaultWorkflowTemplates
                 ], self::closing('12 tahun')),
             ],
             [
-                'name' => 'Probet - Tiada Wasiat (Surat Kuasa Mentadbir)', 'section' => 'PB', 'role' => 'Pentadbir',
+                'name' => 'Probet - Tiada Wasiat (Surat Kuasa Mentadbir)', 'section' => 'PB', 'side' => 'applicant', 'role' => 'Pentadbir',
                 'description' => 'Surat Kuasa Mentadbir di Mahkamah Tinggi / Amanah Raya / Pusaka Kecil.',
                 'steps' => array_merge(self::intake(), [
                     ['assets', 'Permohonan', 'Kumpul senarai aset & liabiliti si mati', null, null, null, false],
@@ -148,7 +148,7 @@ class DefaultWorkflowTemplates
                 ], self::closing('12 tahun')),
             ],
             [
-                'name' => 'Litigasi Jenayah - Pembelaan', 'section' => 'CR', 'role' => 'Tertuduh',
+                'name' => 'Litigasi Jenayah - Pembelaan', 'section' => 'CR', 'side' => 'respondent', 'role' => 'Tertuduh',
                 'description' => 'Pendakwa Raya lwn Tertuduh.',
                 'steps' => array_merge(self::intake(), [
                     ['arrest', 'Siasatan', 'Tangkapan / Reman / Kertas Siasatan (IP)', null, null, null, false],
@@ -189,6 +189,7 @@ class DefaultWorkflowTemplates
                     'name' => $def['name'],
                     'section_code' => $def['section'],
                     'client_role' => $def['role'],
+                    'client_side' => $def['side'] ?? null,
                     'description' => $def['description'],
                     'sort_order' => ($order + 1) * 10,
                 ]);

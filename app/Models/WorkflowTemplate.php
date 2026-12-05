@@ -10,7 +10,7 @@ class WorkflowTemplate extends Model
 {
     use HasFirmScope;
 
-    protected $fillable = ['firm_id', 'name', 'section_code', 'client_role', 'description', 'is_active', 'sort_order'];
+    protected $fillable = ['firm_id', 'name', 'section_code', 'client_role', 'client_side', 'description', 'is_active', 'sort_order'];
 
     protected $casts = ['is_active' => 'boolean'];
 

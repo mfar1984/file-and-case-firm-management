@@ -10,6 +10,7 @@ use App\Models\FileType;
 use App\Models\Firm;
 use App\Models\FirmSetting;
 use App\Scopes\FirmScope;
+use App\Support\Ic;
 use App\Support\LegalConfig;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
@@ -38,14 +39,26 @@ class CaseDocumentService
     }
 
     /**
-     * The party we act for: the one whose role is the case's client role, otherwise
-     * the first party on that side, otherwise the first plaintiff/applicant.
+     * The party we act for: the first party linked to a client on the side the firm
+     * acts for, then any linked party, then (older cases) the party whose role is
+     * the client role, otherwise the first party on that side.
      */
     public function clientParty(CourtCase $case): ?CaseParty
     {
         $parties = CaseParty::withoutGlobalScope(FirmScope::class)->where('case_id', $case->id)->orderBy('id')->get();
         if ($parties->isEmpty()) {
             return null;
+        }
+
+        $ourTypes = $case->client_side ? $case->ourPartyTypes() : null;
+        if ($ourTypes && ($p = $parties->first(fn ($p) => $p->client_id && in_array($p->party_type, $ourTypes, true)))) {
+            return $p;
+        }
+        if ($p = $parties->firstWhere('client_id', '!=', null)) {
+            return $p;
+        }
+        if ($ourTypes && ($p = $parties->first(fn ($p) => in_array($p->party_type, $ourTypes, true)))) {
+            return $p;
         }
 
         if ($case->client_role) {
@@ -65,17 +78,30 @@ class CaseDocumentService
         return $parties->first(fn ($p) => in_array($p->party_type, ['plaintiff', 'applicant'], true)) ?? $parties->first();
     }
 
-    /** Address lines for a party, from the matching client record when there is one. */
-    public function partyAddress(CourtCase $case, ?CaseParty $party): array
+    /** The client record behind a party: the linked client, else (older data) one with the same IC. */
+    public function partyClient(CourtCase $case, ?CaseParty $party): ?Client
     {
-        if (! $party || ! $party->ic_passport) {
-            return [];
+        if (! $party) {
+            return null;
         }
 
-        $client = Client::withoutGlobalScope(FirmScope::class)
-            ->where('firm_id', $case->firm_id)
-            ->where('ic_passport', $party->ic_passport)
-            ->first();
+        $query = Client::withoutGlobalScope(FirmScope::class)->where('firm_id', $case->firm_id);
+        if ($party->client_id) {
+            return (clone $query)->find($party->client_id);
+        }
+
+        $ic = Ic::normalise($party->ic_passport);
+        if ($ic === '') {
+            return null;
+        }
+
+        return $query->whereRaw(Ic::sqlNormalised('ic_passport') . ' = ?', [$ic])->first();
+    }
+
+    /** Address lines for a party, from its client record when there is one. */
+    public function partyAddress(CourtCase $case, ?CaseParty $party): array
+    {
+        $client = $this->partyClient($case, $party);
         if (! $client) {
             return [];
         }

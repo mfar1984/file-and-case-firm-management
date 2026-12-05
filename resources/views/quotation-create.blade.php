@@ -64,7 +64,11 @@ input[type='number'] {
                             <label class="block text-xs font-medium text-gray-700 mb-2">Contact</label>
                             <div class="text-[11px] space-x-3">
                                 <label class="inline-flex items-center space-x-1">
-                                    <input type="radio" name="party_source" id="party_applicant" value="applicant" checked>
+                                    <input type="radio" name="party_source" id="party_our_client" value="our_client" checked>
+                                    <span>Use Our Client</span>
+                                </label>
+                                <label class="inline-flex items-center space-x-1">
+                                    <input type="radio" name="party_source" id="party_applicant" value="applicant">
                                     <span>Use Applicant</span>
                                 </label>
                                 <label class="inline-flex items-center space-x-1">
@@ -478,7 +482,7 @@ document.addEventListener('DOMContentLoaded', function() {
         @endif
         const applyPrefill = () => {
             const selectedId = caseSelect.value;
-            const selectedSource = document.querySelector('input[name="party_source"]:checked')?.value || 'applicant';
+            const selectedSource = document.querySelector('input[name="party_source"]:checked')?.value || 'our_client';
             const data = window.CASE_PREFILL && window.CASE_PREFILL[selectedId];
             const contactPersonEl = document.getElementById('contact_person');
             const contactPhoneEl = document.getElementById('contact_phone');
@@ -497,6 +501,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const respRadio = document.getElementById('party_respondent');
         if (appRadio) appRadio.addEventListener('change', applyPrefill);
         if (respRadio) respRadio.addEventListener('change', applyPrefill);
+        const ourRadio = document.getElementById('party_our_client');
+        if (ourRadio) ourRadio.addEventListener('change', applyPrefill);
     }
 });
 

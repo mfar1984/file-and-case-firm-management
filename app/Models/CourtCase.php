@@ -34,6 +34,8 @@ class CourtCase extends Model
         'jurisdiction',
         'section',
         'client_role',
+        'client_side',
+        'case_template_id',
         'initiating_document',
         // Conveyancing specific fields
         'name_of_property',
@@ -57,6 +59,7 @@ class CourtCase extends Model
     protected static function boot()
     {
         parent::boot();
+        static::addGlobalScope(new \App\Scopes\ClientPortalScope('id'));
 
         // Closed date and file retention date follow the case status
         static::saving(function ($case) {
@@ -235,6 +238,29 @@ class CourtCase extends Model
     public function parties()
     {
         return $this->hasMany(CaseParty::class, 'case_id');
+    }
+
+    /** party_type values stored for the side we act for. */
+    public function ourPartyTypes(): array
+    {
+        return $this->client_side === 'respondent' ? ['defendant', 'respondent'] : ['plaintiff', 'applicant'];
+    }
+
+    /** Parties on the side the firm acts for (linked clients first). */
+    public function ourParties()
+    {
+        return $this->parties->whereIn('party_type', $this->ourPartyTypes())->sortBy(fn ($p) => $p->client_id ? 0 : 1)->values();
+    }
+
+    /** Parties on the other side. */
+    public function opposingParties()
+    {
+        return $this->parties->whereNotIn('party_type', $this->ourPartyTypes())->values();
+    }
+
+    public function caseTemplate()
+    {
+        return $this->belongsTo(CaseTemplate::class, 'case_template_id');
     }
 
     public function plaintiffs()

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('breadcrumb')
-    Settings > Workflow
+    Template > Workflow Templates
 @endsection
 
 @section('content')

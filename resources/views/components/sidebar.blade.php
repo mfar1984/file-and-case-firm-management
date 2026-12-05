@@ -2,8 +2,9 @@
     use App\Helpers\PermissionHelper;
     $caseActive = request()->routeIs('case.index') || request()->routeIs('case.archive') || request()->routeIs('client.index') || request()->routeIs('partner.index');
     $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index') || request()->routeIs('client-account.*');
+    $templateActive = request()->routeIs('case-template.*') || request()->routeIs('settings.workflow.*');
     $gLedgerActive = request()->routeIs('general-ledger.index') || request()->routeIs('detail-transaction.index') || request()->routeIs('journal-report.index') || request()->routeIs('balance-sheet.index') || request()->routeIs('profit-loss.index') || request()->routeIs('trial-balance.index');
-    $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.workflow.*') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*');
+    $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*');
 @endphp
 
 <!-- Logo Section -->
@@ -89,6 +90,34 @@
         <a href="{{ route('partner.index') }}" class="sidebar-submenu-item {{ request()->routeIs('partner.index') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">business</span>
             <span class="text-xs">Partner</span>
+        </a>
+        @endif
+    </div>
+    @endif
+
+    <!-- TEMPLATE Section -->
+    @if(PermissionHelper::hasAnyPermission(['create-cases', 'edit-cases', 'manage-firm-settings']))
+    <div class="mt-2"></div>
+    <div class="category-header relative {{ $templateActive ? 'active' : '' }}" onclick="toggleSection('template-section')">
+        <div class="px-4 py-2 flex justify-between items-center cursor-pointer relative">
+            <div class="flex items-center">
+                <span class="material-icons text-base text-indigo-500 mr-3">content_paste_go</span>
+                <p class="text-xs uppercase tracking-wider text-gray-500 font-normal">Template</p>
+            </div>
+            <span class="material-icons text-xs text-gray-500 transform transition-transform duration-200" id="template-section-icon" style="transform: {{ $templateActive ? 'rotate(180deg)' : 'rotate(0deg)' }};">expand_more</span>
+        </div>
+    </div>
+    <div id="template-section" class="hierarchical-menu" style="display: {{ $templateActive ? 'block' : 'none' }};">
+        @if(PermissionHelper::hasAnyPermission(['create-cases', 'edit-cases']))
+        <a href="{{ route('case-template.index') }}" class="sidebar-submenu-item {{ request()->routeIs('case-template.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">description</span>
+            <span class="text-xs">Case Templates</span>
+        </a>
+        @endif
+        @if(PermissionHelper::hasPermission('manage-firm-settings'))
+        <a href="{{ route('settings.workflow.index') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.workflow.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">checklist</span>
+            <span class="text-xs">Workflow Templates</span>
         </a>
         @endif
     </div>
@@ -242,12 +271,6 @@
         <a href="{{ route('settings.category') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.category') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">category</span>
             <span class="text-xs">Category</span>
-        </a>
-        @endif
-        @if(PermissionHelper::hasPermission('manage-firm-settings'))
-        <a href="{{ route('settings.workflow.index') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.workflow.*') ? 'active' : '' }}">
-            <span class="material-icons text-xs mr-3">checklist</span>
-            <span class="text-xs">Workflow</span>
         </a>
         @endif
         @if(PermissionHelper::hasPermission('manage-system-logs'))

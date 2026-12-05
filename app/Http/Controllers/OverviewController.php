@@ -25,7 +25,7 @@ class OverviewController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->hasRole('Client')) {
+        if (\App\Support\ClientPortal::isPortalUser($user->id)) {
             return $this->clientOverview($user);
         }
 
@@ -64,19 +64,9 @@ class OverviewController extends Controller
      */
     private function clientOverview($user)
     {
-        $client = Client::where('user_id', $user->id)->first()
-            ?? Client::where('email', $user->email)->first();
-
-        if ($client) {
-            $clientCaseIds = CaseParty::where(function ($query) use ($client, $user) {
-                $query->where('name', 'LIKE', '%'.$client->name.'%')
-                    ->orWhere('ic_passport', $client->ic_passport)
-                    ->orWhere('email', $user->email);
-            })->pluck('case_id')->unique()->toArray();
-        } else {
-            $clientCaseIds = CaseParty::where('email', $user->email)
-                ->pluck('case_id')->unique()->toArray();
-        }
+        // Cases where one of the parties is linked to this user's client record.
+        $clientCaseIds = \App\Support\ClientPortal::caseIdsForUser($user->id);
+        $client = Client::where('user_id', $user->id)->first();
 
         $groups = $this->statusGroups(CaseStatus::all());
         $cases = fn () => CourtCase::whereIn('id', $clientCaseIds);

@@ -11,20 +11,20 @@
             <p class="text-[11px] text-gray-500 mb-3">The letter is addressed to the client party{{ $case->client_role ? ' (' . $case->client_role . ')' : '' }} and saved as a PDF under Documents.</p>
             <div class="mb-3">
                 <label class="block text-xs font-medium text-gray-700 mb-1">Scope of work *</label>
-                <textarea name="scope" rows="4" required maxlength="5000" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">{{ old('scope', 'To act for you in ' . ($case->title ?: 'the above matter') . ', including taking instructions, preparing and filing the necessary documents, and attending to the matter up to its conclusion at first instance.') }}</textarea>
+                <textarea name="scope" rows="4" required maxlength="5000" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">{{ old('scope', optional($case->caseTemplate)->engagement_scope ?: 'To act for you in ' . ($case->title ?: 'the above matter') . ', including taking instructions, preparing and filing the necessary documents, and attending to the matter up to its conclusion at first instance.') }}</textarea>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                 <div class="md:col-span-1">
                     <label class="block text-xs font-medium text-gray-700 mb-1">Fee basis</label>
-                    <input type="text" name="fee_basis" maxlength="255" value="{{ old('fee_basis') }}" placeholder="e.g. Fixed fee / Scale fee" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="text" name="fee_basis" maxlength="255" value="{{ old('fee_basis', optional($case->caseTemplate)->fee_basis) }}" placeholder="e.g. Fixed fee / Scale fee" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Professional fee (RM)</label>
-                    <input type="number" name="professional_fee" step="0.01" min="0" value="{{ old('professional_fee') }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="number" name="professional_fee" step="0.01" min="0" value="{{ old('professional_fee', optional($case->caseTemplate)->professional_fee) }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Deposit (RM)</label>
-                    <input type="number" name="deposit" step="0.01" min="0" value="{{ old('deposit') }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="number" name="deposit" step="0.01" min="0" value="{{ old('deposit', optional($case->caseTemplate)->deposit) }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                 </div>
             </div>
             <div class="mb-3">

@@ -20,31 +20,50 @@
         </div>
         
         <div class="p-4 md:p-6">
+            @php
+                // Parties shown when the form opens: the posted rows after a failed
+                // validation, the saved parties when editing, otherwise none.
+                $partyRow = fn ($p) => [
+                    'name' => $p['name'] ?? '',
+                    'ic' => $p['ic'] ?? '',
+                    'phone' => $p['phone'] ?? '',
+                    'email' => $p['email'] ?? '',
+                    'gender' => $p['gender'] ?? '',
+                    'nationality' => $p['nationality'] ?? '',
+                    'role' => $p['role'] ?? '',
+                    'client_id' => ! empty($p['client_id']) ? (int) $p['client_id'] : null,
+                ];
+                $savedRow = fn ($p) => [
+                    'name' => $p->name,
+                    'ic' => $p->ic_passport,
+                    'phone' => $p->phone,
+                    'email' => $p->email,
+                    'gender' => $p->gender,
+                    'nationality' => $p->nationality,
+                    'role' => $p->role,
+                    'client_id' => $p->client_id,
+                ];
+                if (session()->hasOldInput()) {
+                    $initPlaintiffs = collect(old('plaintiffs', []))->map($partyRow)->values();
+                    $initDefendants = collect(old('defendants', []))->map($partyRow)->values();
+                } elseif (isset($case)) {
+                    $initPlaintiffs = $case->parties->where('party_type', 'plaintiff')->map($savedRow)->values();
+                    $initDefendants = $case->parties->where('party_type', 'defendant')->map($savedRow)->values();
+                } else {
+                    $initPlaintiffs = collect();
+                    $initDefendants = collect();
+                }
+                $caseTemplate = $caseTemplate ?? null;
+                $initClientSide = old('client_side', $case->client_side ?? ($caseTemplate->client_side ?? ''));
+                $initClientRole = old('client_role', $case->client_role ?? ($caseTemplate->client_role ?? ''));
+                $tplSectionId = $caseTemplate ? optional($sectionTypes->firstWhere('code', $caseTemplate->section_code))->id : null;
+                $tplCaseTypeId = $caseTemplate ? optional($caseTypes->firstWhere('code', $caseTemplate->case_type_code))->id : null;
+                $prefillDoc = old('initiating_document', isset($case) ? $case->initiating_document : ($caseTemplate->initiating_document ?? null));
+            @endphp
             <form method="POST" action="{{ isset($case) ? route('case.update', $case->id) : route('case.store') }}" enctype="multipart/form-data" class="space-y-0" x-data="{
-                plaintiffs: @js(isset($case) ? $case->parties->where('party_type','plaintiff')->map(function($p){
-                    return [
-                        'name' => $p->name,
-                        'ic' => $p->ic_passport,
-                        'phone' => $p->phone,
-                        'email' => $p->email,
-                        'gender' => $p->gender,
-                        'nationality' => $p->nationality,
-                        'role' => $p->role,
-                        'client_id' => null,
-                    ];
-                })->values() : []),
-                defendants: @js(isset($case) ? $case->parties->where('party_type','defendant')->map(function($p){
-                    return [
-                        'name' => $p->name,
-                        'ic' => $p->ic_passport,
-                        'phone' => $p->phone,
-                        'email' => $p->email,
-                        'gender' => $p->gender,
-                        'nationality' => $p->nationality,
-                        'role' => $p->role,
-                        'client_id' => null,
-                    ];
-                })->values() : []),
+                // applicant side = plaintiffs[], respondent side = defendants[]
+                plaintiffs: @js($initPlaintiffs),
+                defendants: @js($initDefendants),
                 partners: @js(isset($case) ? $case->partners->map(function($cp){
                     return [
                         'partner_id' => $cp->partner_id,
@@ -70,13 +89,90 @@
                 })->values() : []),
                 // Section-dependent party sides and roles (config/legal.php)
                 roleConfig: @js(config('legal.party_roles')),
-                sectionCode: @js(isset($case) ? $case->sectionCode() : optional($sectionTypes->firstWhere('id', old('section')))->code),
-                clientRole: @js(old('client_role', $case->client_role ?? '')),
+                sectionCode: @js(isset($case) ? $case->sectionCode() : (optional($sectionTypes->firstWhere('id', old('section')))->code ?? ($caseTemplate->section_code ?? null))),
+                clientRole: @js($initClientRole),
+                clientSide: @js($initClientSide),
                 get sides() {
                     return this.roleConfig[(this.sectionCode || '').toUpperCase()] || this.roleConfig['default'];
                 },
                 get allRoles() {
                     return [...new Set([...this.sides.applicant.roles, ...this.sides.respondent.roles])];
+                },
+                // Our side / opposing side
+                get ourSide() { return this.clientSide === 'respondent' ? 'respondent' : 'applicant'; },
+                get oppSide() { return this.ourSide === 'applicant' ? 'respondent' : 'applicant'; },
+                get ourKey() { return this.ourSide === 'applicant' ? 'plaintiffs' : 'defendants'; },
+                get oppKey() { return this.ourSide === 'applicant' ? 'defendants' : 'plaintiffs'; },
+                get ourParties() { return this[this.ourKey]; },
+                get oppParties() { return this[this.oppKey]; },
+                get ourRoles() { return this.clientSide ? this.sides[this.clientSide].roles : this.allRoles; },
+                setClientSide(side) {
+                    if (side === this.clientSide) return;
+                    const previous = this.clientSide;
+                    this.clientSide = side;
+                    if (previous) {
+                        // Our clients stay ours: move both lists to the other side.
+                        [this.plaintiffs, this.defendants] = [this.defendants, this.plaintiffs];
+                        this.plaintiffs.forEach(p => { if (!this.sides.applicant.roles.includes(p.role)) p.role = this.defaultRole('applicant'); });
+                        this.defendants.forEach(p => { if (!this.sides.respondent.roles.includes(p.role)) p.role = this.defaultRole('respondent'); });
+                    }
+                    if (this.clientRole && !this.sides[side].roles.includes(this.clientRole)) this.clientRole = '';
+                },
+                // Client picker (our side)
+                clientList: @js($clients->map->toCaseOption()->values()),
+                clientSearch: '',
+                showClientPicker: false,
+                clientsLoading: false,
+                get filteredClients() {
+                    const q = this.clientSearch.trim().toLowerCase();
+                    const taken = new Set(this.ourParties.filter(p => p.client_id).map(p => String(p.client_id)));
+                    return this.clientList.filter(c => !taken.has(String(c.id)) && (!q
+                        || c.name.toLowerCase().includes(q)
+                        || (c.ic || '').toLowerCase().replace(/[\s-]/g, '').includes(q.replace(/[\s-]/g, ''))
+                        || (c.phone || '').includes(q))).slice(0, 50);
+                },
+                async reloadClients() {
+                    this.clientsLoading = true;
+                    try {
+                        const res = await fetch(@js(route('case.client-options')), { headers: { 'Accept': 'application/json' } });
+                        if (res.ok) this.clientList = await res.json();
+                    } finally {
+                        this.clientsLoading = false;
+                    }
+                },
+                addOurClient(client) {
+                    this[this.ourKey].push({
+                        name: client.name, ic: client.ic, phone: client.phone, email: client.email,
+                        gender: client.gender, nationality: client.nationality,
+                        role: this.clientRole || this.defaultRole(this.ourSide),
+                        client_id: client.id,
+                    });
+                    this.clientSearch = '';
+                    this.showClientPicker = false;
+                },
+                addOpposingParty() {
+                    this[this.oppKey].push({ name: '', ic: '', phone: '', email: '', gender: '', nationality: '', role: this.defaultRole(this.oppSide), client_id: null });
+                },
+                removeParty(key, index) {
+                    this[key].splice(index, 1);
+                },
+                // Warrant to Act
+                generateWta: @js((string) old('generate_wta', isset($caseTemplate) && $caseTemplate && ! $caseTemplate->generate_wta ? '0' : '1')),
+                wtaPartyType: @js(old('wta_party_type', 'our_client')),
+                wtaSpecificParty: @js(old('wta_specific_party', '')),
+                get wtaPartyLabel() {
+                    if (this.generateWta !== '1') return 'None';
+                    const first = list => (list.find(p => p.client_id) || list[0] || {}).name;
+                    switch (this.wtaPartyType) {
+                        case 'our_client': return first(this.ourParties) || 'First of our clients (add a client above)';
+                        case 'applicant': return (this.plaintiffs[0] || {}).name || 'First ' + this.sides.applicant.label;
+                        case 'respondent': return (this.defendants[0] || {}).name || 'First ' + this.sides.respondent.label;
+                        default: {
+                            const [side, i] = (this.wtaSpecificParty || '').split('_');
+                            const p = (side === 'applicant' ? this.plaintiffs : this.defendants)[Number(i)];
+                            return p ? p.name : 'Select specific party';
+                        }
+                    }
                 },
                 // Conflict check
                 conflicts: null,
@@ -94,8 +190,8 @@
                 },
                 async runConflictCheck() {
                     const parties = [
-                        ...this.plaintiffs.map(p => ({ name: p.name, ic: p.ic, side: 'applicant' })),
-                        ...this.defendants.map(p => ({ name: p.name, ic: p.ic, side: 'respondent' })),
+                        ...this.plaintiffs.map(p => ({ name: p.name, ic: p.ic, side: 'applicant', client_id: p.client_id, ours: !!this.clientSide && this.ourSide === 'applicant' })),
+                        ...this.defendants.map(p => ({ name: p.name, ic: p.ic, side: 'respondent', client_id: p.client_id, ours: !!this.clientSide && this.ourSide === 'respondent' })),
                     ].filter(p => p.name || p.ic);
                     if (!parties.length) { this.conflicts = null; return; }
                     this.conflictLoading = true;
@@ -117,24 +213,8 @@
                 defaultRole(side) {
                     return this.sides[side].roles[0] || '';
                 },
-                showPlaintiffDropdown: false,
-                showDefendantDropdown: false,
                 showPartnerDropdown: false,
-                selectedPlaintiff: '',
-                selectedDefendant: '',
                 selectedPartner: '',
-                clientList: @js($clients->map(function($client) {
-                    return [
-                        'id' => $client->id,
-                        'name' => $client->name,
-                        'ic' => $client->ic_passport ?? '',
-                        'phone' => $client->phone ?? '',
-                        'email' => $client->email ?? '',
-                        'party_type' => $client->party_type ?? '',
-                        'gender' => $client->gender ?? '',
-                        'nationality' => $client->nationality ?? ''
-                    ];
-                })->values()),
                 partnerList: @js($partners->map(function($partner) {
                     return [
                         'id' => $partner->id,
@@ -145,49 +225,7 @@
                         'specialization' => $partner->specialization
                     ];
                 })->values()),
-                
-                // Computed properties for filtered client lists
-                get applicantList() {
-                    return this.clientList.filter(client => client.party_type === 'applicant');
-                },
-                get respondentList() {
-                    return this.clientList.filter(client => client.party_type === 'respondent');
-                },
-                
-                // IC lookup function
-                findClientByIC(ic) {
-                    return this.clientList.find(client => client.ic === ic);
-                },
-                
-                // Handle IC input change
-                handleICChange(ic, type, index) {
-                    const client = this.findClientByIC(ic);
-                    
-                    if (client) {
-                        if (type === 'plaintiff') {
-                            this.plaintiffs[index] = {
-                                name: client.name,
-                                ic: client.ic,
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                client_id: client.id
-                            };
-                        } else if (type === 'defendant') {
-                            this.defendants[index] = {
-                                name: client.name,
-                                ic: client.ic,
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                client_id: client.id
-                            };
-                        }
-                    }
-                },
-                
+
                 // File upload handling
                 handleFileUpload(event, index) {
                     const file = event.target.files[0];
@@ -197,7 +235,7 @@
                         this.documents[index].file_size = this.formatFileSize(file.size);
                     }
                 },
-                
+
                 formatFileSize(bytes) {
                     if (bytes === 0) return '0 Bytes';
                     const k = 1024;
@@ -205,35 +243,7 @@
                     const i = Math.floor(Math.log(bytes) / Math.log(k));
                     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
                 },
-                
-                addPlaintiff() {
-                    this.plaintiffs.push({ 
-                        name: '', 
-                        ic: '', 
-                        phone: '', 
-                        email: '', 
-                        gender: '', 
-                        nationality: '', 
-                        client_id: null 
-                    });
-                },
-                removePlaintiff(index) {
-                    this.plaintiffs.splice(index, 1);
-                },
-                addDefendant() {
-                    this.defendants.push({ 
-                        name: '', 
-                        ic: '', 
-                        phone: '', 
-                        email: '', 
-                        gender: '', 
-                        nationality: '', 
-                        client_id: null 
-                    });
-                },
-                removeDefendant(index) {
-                    this.defendants.splice(index, 1);
-                },
+
                 addPartner() {
                     this.partners.push({ partner_id: '', role: '' });
                 },
@@ -256,44 +266,6 @@
                 removeDocument(index) {
                     this.documents.splice(index, 1);
                 },
-                addSelectedPlaintiff() {
-                    if (this.selectedPlaintiff) {
-                        const client = this.clientList.find(c => c.id == this.selectedPlaintiff);
-                        if (client) {
-                            this.plaintiffs.push({ 
-                                name: client.name, 
-                                ic: client.ic, 
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                role: this.defaultRole('applicant'),
-                                client_id: client.id
-                            });
-                        }
-                        this.selectedPlaintiff = '';
-                        this.showPlaintiffDropdown = false;
-                    }
-                },
-                addSelectedDefendant() {
-                    if (this.selectedDefendant) {
-                        const client = this.clientList.find(c => c.id == this.selectedDefendant);
-                        if (client) {
-                            this.defendants.push({ 
-                                name: client.name, 
-                                ic: client.ic, 
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                role: this.defaultRole('respondent'),
-                                client_id: client.id
-                            });
-                        }
-                        this.selectedDefendant = '';
-                        this.showDefendantDropdown = false;
-                    }
-                },
                 addSelectedPartner() {
                     if (this.selectedPartner) {
                         const partner = this.partnerList.find(p => p.id == this.selectedPartner);
@@ -303,38 +275,55 @@
                         this.selectedPartner = '';
                         this.showPartnerDropdown = false;
                     }
-                },
-                handleClientSelection(ic, type, index) {
-                    const client = this.findClientByIC(ic);
-                    if (client) {
-                        if (type === 'plaintiff') {
-                            this.plaintiffs[index] = {
-                                name: client.name,
-                                ic: client.ic,
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                client_id: client.id
-                            };
-                        } else if (type === 'defendant') {
-                            this.defendants[index] = {
-                                name: client.name,
-                                ic: client.ic,
-                                phone: client.phone,
-                                email: client.email,
-                                gender: client.gender,
-                                nationality: client.nationality,
-                                client_id: client.id
-                            };
-                        }
-                    }
                 }
             }" @submit.prevent="window.submitCaseForm($el)">
                 @csrf
                 @if(isset($case))
                     @method('PUT')
                 @endif
+
+                @if(!isset($case) && isset($caseTemplates) && $caseTemplates->count())
+                <!-- Start from template -->
+                <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-sm mb-6">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="material-icons text-indigo-600">content_paste_go</span>
+                        <label for="case-template-picker" class="text-xs font-semibold text-gray-700">Start from template</label>
+                        <select id="case-template-picker" class="no-override px-3 py-2 border border-indigo-300 rounded-sm text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[18rem]"
+                                @change="(plaintiffs.length || defendants.length) && !confirm('Load this template? The parties you added will be cleared.')
+                                    ? $event.target.value = @js((string) ($caseTemplate->id ?? ''))
+                                    : window.location = @js(route('case.create')) + ($event.target.value ? '?template=' + $event.target.value : '')">
+                            <option value="">- No template (blank form) -</option>
+                            @foreach($caseTemplates as $t)
+                                <option value="{{ $t->id }}" @selected($caseTemplate && $caseTemplate->id === $t->id)>{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                        @if(\App\Helpers\PermissionHelper::hasAnyPermission(['create-cases', 'edit-cases']))
+                            <a href="{{ route('case-template.index') }}" class="text-xs text-indigo-700 hover:underline">Manage templates</a>
+                        @endif
+                    </div>
+                    @if($caseTemplate)
+                        <input type="hidden" name="case_template_id" value="{{ $caseTemplate->id }}">
+                        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-gray-700">
+                            <div>
+                                @if($caseTemplate->description)<p class="mb-1">{{ $caseTemplate->description }}</p>@endif
+                                <p><span class="text-gray-500">Workflow:</span> {{ $caseTemplate->workflowTemplate->name ?? 'Matched by section and side' }} <span class="text-gray-500">(starts when the case is saved)</span></p>
+                                @if($caseTemplate->instructions)
+                                    <p class="mt-2 p-2 bg-white border border-indigo-100 rounded-sm"><span class="material-icons text-xs text-indigo-600 align-middle mr-1">lightbulb</span>{{ $caseTemplate->instructions }}</p>
+                                @endif
+                            </div>
+                            @if(!empty($caseTemplate->document_checklist))
+                            <div>
+                                <p class="font-semibold text-gray-700 mb-1">Documents to collect</p>
+                                <ul class="list-disc ml-5 space-y-0.5">
+                                    @foreach($caseTemplate->document_checklist as $item)<li>{{ $item }}</li>@endforeach
+                                </ul>
+                            </div>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+                @endif
+
 
                 <!-- Case Information Section -->
                 <div class="bg-gray-50 p-4 rounded-sm mb-6">
@@ -376,7 +365,7 @@
                             <select name="case_type_id" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                                 <option value="">Select case type...</option>
                                 @foreach($caseTypes as $caseType)
-                                    <option value="{{ $caseType->id }}" {{ old('case_type_id', $case->case_type_id ?? null) == $caseType->id ? 'selected' : '' }}>{{ $caseType->description }}</option>
+                                    <option value="{{ $caseType->id }}" {{ old('case_type_id', $case->case_type_id ?? $tplCaseTypeId) == $caseType->id ? 'selected' : '' }}>{{ $caseType->description }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -556,7 +545,7 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Jurisdiction</label>
                             <select name="jurisdiction" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                @php $jur = old('jurisdiction', $case->jurisdiction ?? ''); @endphp
+                                @php $jur = old('jurisdiction', $case->jurisdiction ?? ($caseTemplate->jurisdiction ?? '')); @endphp
                                 <option value="">Select jurisdiction...</option>
                                 <option value="mahkamah_persekutuan" {{ $jur=='mahkamah_persekutuan' ? 'selected' : '' }}>Mahkamah Persekutuan</option>
                                 <option value="mahkamah_rayuan" {{ $jur=='mahkamah_rayuan' ? 'selected' : '' }}>Mahkamah Rayuan</option>
@@ -569,7 +558,7 @@
                             <label class="block text-xs font-medium text-gray-700 mb-2">Section</label>
                             <select id="section-select" name="section" @change="sectionCode = $event.target.selectedOptions[0]?.dataset.code || ''" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 @php
-                                    $sec = old('section', $case->section ?? '');
+                                    $sec = old('section', $case->section ?? ($tplSectionId ?? ''));
                                 @endphp
                                 <option value="">Select section...</option>
                                 @foreach($sectionTypes as $sectionType)
@@ -605,30 +594,39 @@
                 <div class="bg-gray-50 p-4 rounded-sm mb-6">
                     <h3 class="text-sm font-semibold text-gray-700 mb-1 flex items-center">
                         <span class="material-icons text-green-600 text-base mr-2">people</span>
-                        Client Information
+                        Parties
                     </h3>
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <p class="text-xs text-gray-600 ml-6">Add the parties on both sides. Labels and roles follow the selected section.</p>
-                        <div class="flex gap-2">
-                            <button type="button" @click="showPlaintiffDropdown = !showPlaintiffDropdown" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center whitespace-nowrap">
-                                <span class="material-icons text-xs mr-1">add</span>
-                                Add <span x-text="sides.applicant.label" class="mx-1"></span> (<span x-text="applicantList.length"></span>)
-                            </button>
-                            <button type="button" @click="showDefendantDropdown = !showDefendantDropdown" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-sm text-xs font-medium flex items-center whitespace-nowrap">
-                                <span class="material-icons text-xs mr-1">add</span>
-                                Add <span x-text="sides.respondent.label" class="mx-1"></span> (<span x-text="respondentList.length"></span>)
-                            </button>
+                    <p class="text-xs text-gray-600 ml-6 mb-4">
+                        Choose the side the firm acts for. <strong>Our clients</strong> are picked from the client list (KYC, client account and portal stay linked to them).
+                        The <strong>opposing party</strong> is typed in here only and is not registered as a client.
+                    </p>
+
+                    <!-- We act for -->
+                    <div class="mb-4 ml-6">
+                        <label class="block text-xs font-medium text-gray-700 mb-2">We act for <span class="text-red-500">*</span></label>
+                        <div class="flex flex-wrap gap-2">
+                            <template x-for="side in ['applicant', 'respondent']" :key="side">
+                                <label class="flex items-center gap-2 px-3 py-2 border rounded-sm text-xs cursor-pointer"
+                                       :class="clientSide === side ? 'border-green-600 bg-green-50 text-green-800 font-semibold' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'">
+                                    <input type="radio" name="client_side" :value="side" :checked="clientSide === side" @change="setClientSide(side)" class="text-green-600">
+                                    <span x-text="sides[side].label"></span>
+                                </label>
+                            </template>
+                        </div>
+                        @error('client_side')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <div class="mt-3 flex flex-wrap items-center gap-2" x-show="clientSide" x-cloak>
+                            <label class="text-xs font-medium text-gray-700">Our client's role</label>
+                            <select name="client_role" x-model="clientRole" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[12rem]">
+                                <option value="">Not set</option>
+                                <template x-for="r in ourRoles" :key="r"><option :value="r" x-text="r" :selected="r === clientRole"></option></template>
+                                <template x-if="clientRole && !ourRoles.includes(clientRole)"><option :value="clientRole" x-text="clientRole" selected></option></template>
+                            </select>
                         </div>
                     </div>
-                    
-                    <!-- Our client's role -->
-                    <div class="mb-4 ml-6 flex flex-wrap items-center gap-2">
-                        <label class="text-xs font-medium text-gray-700">Our client's role</label>
-                        <select name="client_role" x-model="clientRole" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[12rem]">
-                            <option value="">Not set</option>
-                            <template x-for="r in allRoles" :key="r"><option :value="r" x-text="r" :selected="r === clientRole"></option></template>
-                            <template x-if="clientRole && !allRoles.includes(clientRole)"><option :value="clientRole" x-text="clientRole" selected></option></template>
-                        </select>
+
+                    <div x-show="!clientSide && !plaintiffs.length && !defendants.length" class="ml-6 p-3 bg-blue-50 border border-blue-200 rounded-sm text-xs text-blue-800 flex items-center">
+                        <span class="material-icons text-blue-600 text-base mr-2">info</span>
+                        Choose the side the firm acts for first, then add our client(s) and the opposing party.
                     </div>
 
                     <!-- Conflict check (runs automatically when parties change) -->
@@ -680,161 +678,139 @@
                         </div>
                     </div>
 
-                    <!-- Plaintiff Selection Dropdown -->
-                    <div x-show="showPlaintiffDropdown" x-transition class="mb-4">
-                        <div class="bg-white p-4 rounded border border-gray-200">
-                            <h4 class="text-xs font-medium text-gray-700 mb-3">Select Applicant</h4>
-                            <div x-show="applicantList.length === 0" class="mb-3 p-3 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-                                No applicants available. Please add clients with party type 'applicant' first.
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4" x-show="clientSide || plaintiffs.length || defendants.length" x-cloak>
+                        <!-- OUR SIDE -->
+                        <div class="bg-white border border-green-200 rounded-sm">
+                            <div class="px-3 py-2 border-b border-green-200 bg-green-50 flex items-center justify-between">
+                                <div class="text-xs font-semibold text-green-800 flex items-center">
+                                    <span class="material-icons text-base mr-1">verified</span>
+                                    Our client<span x-show="ourParties.length > 1">s</span>
+                                    <span class="font-normal text-green-700 ml-1" x-show="clientSide">(<span x-text="sides[ourSide].label"></span>)</span>
+                                </div>
+                                <span class="text-xs text-green-700" x-text="ourParties.length + ' added'"></span>
                             </div>
-                            <select x-model="selectedPlaintiff" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" :disabled="applicantList.length === 0">
-                                <option value="">Choose applicant from client list...</option>
-                                <template x-for="client in applicantList" :key="client.id">
-                                    <option :value="client.id" x-text="client.name + ' - ' + client.ic"></option>
-                                </template>
-                            </select>
-                            <div class="flex justify-end gap-2 mt-3">
-                                <button type="button" @click="showPlaintiffDropdown = false" class="px-3 py-1.5 text-xs text-gray-600 border border-gray-300 rounded hover:bg-gray-50">
-                                    Cancel
-                                </button>
-                                <button type="button" @click="addSelectedPlaintiff()" class="px-3 py-1.5 text-xs bg-green-600 text-white rounded hover:bg-green-700" :disabled="applicantList.length === 0">
-                                    Add Applicant
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Defendant Selection Dropdown -->
-                    <div x-show="showDefendantDropdown" x-transition class="mb-4">
-                        <div class="bg-white p-4 rounded border border-gray-200">
-                            <h4 class="text-xs font-medium text-gray-700 mb-3">Select Respondent</h4>
-                            <div x-show="respondentList.length === 0" class="mb-3 p-3 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-                                No respondents available. Please add clients with party type 'respondent' first.
-                            </div>
-                            <select x-model="selectedDefendant" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" :disabled="respondentList.length === 0">
-                                <option value="">Choose respondent from client list...</option>
-                                <template x-for="client in respondentList" :key="client.id">
-                                    <option :value="client.id" x-text="client.name + ' - ' + client.ic"></option>
-                                </template>
-                            </select>
-                            <div class="flex justify-end gap-2 mt-3">
-                                <button type="button" @click="showDefendantDropdown = false" class="px-3 py-1.5 text-xs text-gray-600 border border-gray-300 rounded hover:bg-gray-50">
-                                    Cancel
-                                </button>
-                                <button type="button" @click="addSelectedDefendant()" class="px-3 py-1.5 text-xs bg-red-600 text-white rounded hover:bg-red-700" :disabled="respondentList.length === 0">
-                                    Add Respondent
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Plaintiffs Information (within Client Information Section) -->
-                    <div x-show="plaintiffs.length > 0" x-transition class="mt-6">
-                        <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center">
-                            <span class="material-icons text-green-600 text-base mr-2">person</span>
-                            <span x-text="sides.applicant.label"></span>
-                        </h4>
-                        <div class="space-y-3">
-                            <template x-for="(plaintiff, index) in plaintiffs" :key="index">
-                                <div class="bg-white p-3 rounded border border-gray-200">
-                                    <div class="flex items-center justify-between mb-2">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs font-medium text-gray-600">Party <span x-text="index + 1"></span></span>
-                                            <select x-model="plaintiff.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
-                                                <option value="">Role...</option>
-                                                <template x-for="r in sides.applicant.roles" :key="r"><option :value="r" x-text="r" :selected="r === plaintiff.role"></option></template>
-                                                <template x-if="plaintiff.role && !sides.applicant.roles.includes(plaintiff.role)"><option :value="plaintiff.role" x-text="plaintiff.role" selected></option></template>
-                                            </select>
+                            <div class="p-3 space-y-3">
+                                <!-- Searchable client picker -->
+                                <div class="relative" @click.outside="showClientPicker = false" x-show="clientSide">
+                                    <div class="flex gap-2">
+                                        <div class="relative flex-1">
+                                            <span class="material-icons absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-base">search</span>
+                                            <input type="text" x-model="clientSearch" @focus="showClientPicker = true" @input="showClientPicker = true"
+                                                   @keydown.enter.prevent="filteredClients.length && addOurClient(filteredClients[0])" @keydown.escape="showClientPicker = false"
+                                                   placeholder="Add our client: search name, IC or phone..." autocomplete="off"
+                                                   class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-green-500">
                                         </div>
-                                        <button type="button" @click="removePlaintiff(index)" class="text-red-600 hover:text-red-800 text-xs">
-                                            <span class="material-icons text-xs">remove_circle</span>
+                                        <button type="button" @click="reloadClients()" class="px-2 py-1 border border-gray-300 rounded-sm text-xs text-gray-600 hover:bg-gray-50 flex items-center" title="Reload client list">
+                                            <span class="material-icons text-base" :class="clientsLoading && 'animate-spin'">refresh</span>
                                         </button>
                                     </div>
-                                    
-                                    <!-- Client Details Section -->
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Full Name</label>
-                                            <input type="text" x-model="plaintiff.name" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Full name" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">IC/Passport *</label>
-                                            <input type="text" x-model="plaintiff.ic" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="IC or passport number" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Gender</label>
-                                            <input type="text" x-model="plaintiff.gender" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Gender" readonly>
-                                        </div>
-                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Nationality</label>
-                                            <input type="text" x-model="plaintiff.nationality" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Nationality" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Mobile Number</label>
-                                            <input type="text" x-model="plaintiff.phone" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Mobile number" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Email Address</label>
-                                            <input type="email" x-model="plaintiff.email" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Email address" readonly>
+                                    <div x-show="showClientPicker" x-transition class="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-sm shadow-lg max-h-64 overflow-y-auto">
+                                        <template x-for="c in filteredClients" :key="c.id">
+                                            <button type="button" @click="addOurClient(c)" class="w-full text-left px-3 py-2 text-xs hover:bg-green-50 flex items-center justify-between gap-2 border-b border-gray-100">
+                                                <span class="font-medium text-gray-800" x-text="c.name"></span>
+                                                <span class="text-gray-500" x-text="c.ic || c.phone"></span>
+                                            </button>
+                                        </template>
+                                        <div x-show="!filteredClients.length" class="px-3 py-3 text-xs text-gray-500">
+                                            No matching client. Register the client first, then press <span class="material-icons text-xs align-middle">refresh</span>.
                                         </div>
                                     </div>
+                                    <p class="text-xs text-gray-500 mt-1">
+                                        Not in the list?
+                                        <a href="{{ route('client.create') }}" target="_blank" class="text-blue-600 hover:underline">Register new client</a>
+                                        (opens a new tab), then press <span class="material-icons text-xs align-middle">refresh</span>.
+                                    </p>
                                 </div>
-                            </template>
-                        </div>
-                    </div>
+                                @error('client_parties')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
 
-                    <!-- Defendants Information (within Client Information Section) -->
-                    <div x-show="defendants.length > 0" x-transition class="mt-6">
-                        <h4 class="text-sm font-semibold text-gray-700 mb-3 flex items-center">
-                            <span class="material-icons text-red-600 text-base mr-2">person</span>
-                            <span x-text="sides.respondent.label"></span>
-                        </h4>
-                        <div class="space-y-3">
-                            <template x-for="(defendant, index) in defendants" :key="index">
-                                <div class="bg-white p-3 rounded border border-gray-200">
-                                    <div class="flex items-center justify-between mb-2">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs font-medium text-gray-600">Party <span x-text="index + 1"></span></span>
-                                            <select x-model="defendant.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
-                                                <option value="">Role...</option>
-                                                <template x-for="r in sides.respondent.roles" :key="r"><option :value="r" x-text="r" :selected="r === defendant.role"></option></template>
-                                                <template x-if="defendant.role && !sides.respondent.roles.includes(defendant.role)"><option :value="defendant.role" x-text="defendant.role" selected></option></template>
-                                            </select>
+                                <template x-for="(p, index) in ourParties" :key="ourKey + index">
+                                    <div class="border border-gray-200 rounded-sm p-3">
+                                        <div class="flex items-center justify-between gap-2 mb-2">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <template x-if="p.client_id">
+                                                    <a :href="'{{ url('client') }}/' + p.client_id" target="_blank" class="text-xs font-semibold text-blue-700 hover:underline truncate" x-text="p.name"></a>
+                                                </template>
+                                                <template x-if="!p.client_id">
+                                                    <span class="text-xs font-semibold text-gray-800 truncate" x-text="p.name || 'Unnamed party'"></span>
+                                                </template>
+                                                <span x-show="p.client_id" class="px-1.5 py-0.5 rounded text-[10px] bg-green-100 text-green-800">Client</span>
+                                                <span x-show="!p.client_id" class="px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800" title="Not linked to a client record">Not linked</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <select x-model="p.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
+                                                    <option value="">Role...</option>
+                                                    <template x-for="r in sides[ourSide].roles" :key="r"><option :value="r" x-text="r" :selected="r === p.role"></option></template>
+                                                    <template x-if="p.role && !sides[ourSide].roles.includes(p.role)"><option :value="p.role" x-text="p.role" selected></option></template>
+                                                </select>
+                                                <button type="button" @click="removeParty(ourKey, index)" class="text-red-600 hover:text-red-800" title="Remove">
+                                                    <span class="material-icons text-base">remove_circle</span>
+                                                </button>
+                                            </div>
                                         </div>
-                                        <button type="button" @click="removeDefendant(index)" class="text-red-600 hover:text-red-800 text-xs">
-                                            <span class="material-icons text-xs">remove_circle</span>
-                                        </button>
+                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-gray-600">
+                                            <div><span class="text-gray-400">IC/SSM:</span> <span x-text="p.ic || '-'"></span></div>
+                                            <div><span class="text-gray-400">Phone:</span> <span x-text="p.phone || '-'"></span></div>
+                                            <div class="truncate"><span class="text-gray-400">Email:</span> <span x-text="p.email || '-'"></span></div>
+                                        </div>
                                     </div>
-                                    
-                                    <!-- Client Details Section -->
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Full Name</label>
-                                            <input type="text" x-model="defendant.name" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Full name" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">IC/Passport *</label>
-                                            <input type="text" x-model="defendant.ic" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="IC or passport number" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Gender</label>
-                                            <input type="text" x-model="defendant.gender" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Gender" readonly>
+                                </template>
+                                <p x-show="clientSide && !ourParties.length" class="text-xs text-gray-500">No client added yet. At least one is required.</p>
+                            </div>
                         </div>
-                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Nationality</label>
-                                            <input type="text" x-model="defendant.nationality" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Nationality" readonly>
+
+                        <!-- OPPOSING SIDE -->
+                        <div class="bg-white border border-red-200 rounded-sm">
+                            <div class="px-3 py-2 border-b border-red-200 bg-red-50 flex items-center justify-between">
+                                <div class="text-xs font-semibold text-red-800 flex items-center">
+                                    <span class="material-icons text-base mr-1">person_off</span>
+                                    Opposing part<span x-text="oppParties.length > 1 ? 'ies' : 'y'"></span>
+                                    <span class="font-normal text-red-700 ml-1" x-show="clientSide">(<span x-text="sides[oppSide].label"></span>)</span>
+                                </div>
+                                <button type="button" @click="addOpposingParty()" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-sm text-xs font-medium flex items-center">
+                                    <span class="material-icons text-xs mr-1">add</span>Add opposing party
+                                </button>
+                            </div>
+                            <div class="p-3 space-y-3">
+                                <template x-for="(p, index) in oppParties" :key="oppKey + index">
+                                    <div class="border border-gray-200 rounded-sm p-3">
+                                        <div class="flex items-center justify-between gap-2 mb-2">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-xs font-medium text-gray-600">Party <span x-text="index + 1"></span></span>
+                                                <span x-show="p.client_id" class="px-1.5 py-0.5 rounded text-[10px] bg-red-100 text-red-800" title="This person is a firm client">Firm client</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <select x-model="p.role" class="no-override px-2 py-1 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Role">
+                                                    <option value="">Role...</option>
+                                                    <template x-for="r in sides[oppSide].roles" :key="r"><option :value="r" x-text="r" :selected="r === p.role"></option></template>
+                                                    <template x-if="p.role && !sides[oppSide].roles.includes(p.role)"><option :value="p.role" x-text="p.role" selected></option></template>
+                                                </select>
+                                                <button type="button" @click="removeParty(oppKey, index)" class="text-red-600 hover:text-red-800" title="Remove">
+                                                    <span class="material-icons text-base">remove_circle</span>
+                                                </button>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Mobile Number</label>
-                                            <input type="text" x-model="defendant.phone" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Mobile number" readonly>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs font-medium text-gray-700 mb-1">Email Address</label>
-                                            <input type="email" x-model="defendant.email" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100" placeholder="Email address" readonly>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <div>
+                                                <label class="block text-xs font-medium text-gray-700 mb-1">Full name / company <span class="text-red-500">*</span></label>
+                                                <input type="text" x-model="p.name" :readonly="!!p.client_id" :class="p.client_id && 'bg-gray-100'" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Full name or company name">
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs font-medium text-gray-700 mb-1">IC / Passport / SSM no.</label>
+                                                <input type="text" x-model="p.ic" :readonly="!!p.client_id" :class="p.client_id && 'bg-gray-100'" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Optional">
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs font-medium text-gray-700 mb-1">Phone</label>
+                                                <input type="text" x-model="p.phone" :readonly="!!p.client_id" :class="p.client_id && 'bg-gray-100'" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Optional">
+                                            </div>
+                                            <div>
+                                                <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                                                <input type="email" x-model="p.email" :readonly="!!p.client_id" :class="p.client_id && 'bg-gray-100'" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Optional">
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            </template>
+                                </template>
+                                <p x-show="!oppParties.length" class="text-xs text-gray-500">No opposing party yet. Use "Add opposing party" to type one in.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -935,28 +911,35 @@
                         <!-- Generate Warrant to Act -->
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Generate Warrant to Act</label>
-                            <select name="generate_wta" id="generate-wta" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="1" selected>Yes, Generate Automatically</option>
+                            <select name="generate_wta" id="generate-wta" x-model="generateWta" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="1">Yes, Generate Automatically</option>
                                 <option value="0">No, Skip Generation</option>
                             </select>
                         </div>
 
                         <!-- Select Party for WTA -->
-                        <div id="wta-party-selection">
+                        <div id="wta-party-selection" x-show="generateWta === '1'">
                             <label class="block text-xs font-medium text-gray-700 mb-2">Select Party for Warrant to Act</label>
-                            <select name="wta_party_type" id="wta-party-type" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <option value="applicant" selected>First Applicant/Plaintiff</option>
-                                <option value="respondent">First Respondent/Defendant</option>
+                            <select name="wta_party_type" id="wta-party-type" x-model="wtaPartyType" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="our_client">Our client (first client added)</option>
+                                <option value="applicant" x-text="'First ' + sides.applicant.label">First Applicant/Plaintiff</option>
+                                <option value="respondent" x-text="'First ' + sides.respondent.label">First Respondent/Defendant</option>
                                 <option value="custom">Select Specific Party</option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- Custom Party Selection (Hidden by default) -->
-                    <div id="custom-party-selection" class="mt-4" style="display: none;">
+                    <!-- Custom Party Selection -->
+                    <div id="custom-party-selection" class="mt-4" x-show="generateWta === '1' && wtaPartyType === 'custom'" x-cloak>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Select Specific Party</label>
-                        <select name="wta_specific_party" id="wta-specific-party" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <select name="wta_specific_party" id="wta-specific-party" x-model="wtaSpecificParty" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                             <option value="">Select a party...</option>
+                            <template x-for="(p, i) in plaintiffs" :key="'a' + i">
+                                <option :value="'applicant_' + i" x-text="sides.applicant.label + ': ' + (p.name || '(no name)')" :selected="wtaSpecificParty === 'applicant_' + i"></option>
+                            </template>
+                            <template x-for="(p, i) in defendants" :key="'r' + i">
+                                <option :value="'respondent_' + i" x-text="sides.respondent.label + ': ' + (p.name || '(no name)')" :selected="wtaSpecificParty === 'respondent_' + i"></option>
+                            </template>
                         </select>
                         <p class="text-xs text-gray-500 mt-1">Add parties above first, then select specific party here</p>
                     </div>
@@ -968,8 +951,8 @@
                             <span class="text-xs font-medium text-gray-700">Warrant to Act Preview</span>
                         </div>
                         <div id="wta-preview-content" class="text-xs text-gray-600">
-                            <p><strong>Party:</strong> <span id="preview-party">First Applicant/Plaintiff</span></p>
-                            <p><strong>Status:</strong> <span id="preview-status" class="text-green-600">Will be generated automatically</span></p>
+                            <p><strong>Party:</strong> <span x-text="wtaPartyLabel"></span></p>
+                            <p><strong>Status:</strong> <span :class="generateWta === '1' ? 'text-green-600' : 'text-red-600'" x-text="generateWta === '1' ? 'Will be generated automatically' : 'Generation disabled'"></span></p>
                         </div>
                     </div>
                 </div>
@@ -1131,7 +1114,7 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-2">Priority Level</label>
                             <select name="priority_level" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                @php $prio = old('priority_level', $case->priority_level ?? 'medium'); @endphp
+                                @php $prio = old('priority_level', $case->priority_level ?? ($caseTemplate->priority_level ?? 'medium')); @endphp
                                 <option value="low" {{ $prio=='low' ? 'selected' : '' }}>Low</option>
                                 <option value="medium" {{ $prio=='medium' ? 'selected' : '' }}>Medium</option>
                                 <option value="high" {{ $prio=='high' ? 'selected' : '' }}>High</option>
@@ -1397,7 +1380,7 @@
             const selectedSectionId = this.value;
 
             // Populate documents for chosen section
-            const savedDoc = @json(isset($case) ? ($case->initiating_document ?? null) : null);
+            const savedDoc = @json($prefillDoc);
             populateDocumentsForSection(selectedSectionId, savedDoc);
 
             // Render custom fields for chosen section (without document selection initially)
@@ -1469,7 +1452,7 @@
         // Fallback: ensure documents are populated on load even if no event fired
         const initialSectionId = sectionSelect ? sectionSelect.value : '';
         if (initialSectionId) {
-            const savedDocFinal = @json(isset($case) ? ($case->initiating_document ?? null) : null);
+            const savedDocFinal = @json($prefillDoc);
             populateDocumentsForSection(initialSectionId, savedDocFinal);
             // Render custom fields for initial section with conditional logic
             renderCustomFields(initialSectionId, savedDocFinal);
@@ -1484,120 +1467,6 @@
             }, 100);
         }
 
-        // Warrant to Act Configuration
-        const generateWtaSelect = document.getElementById('generate-wta');
-        const wtaPartyTypeSelect = document.getElementById('wta-party-type');
-        const customPartySelection = document.getElementById('custom-party-selection');
-        const wtaSpecificPartySelect = document.getElementById('wta-specific-party');
-        const previewParty = document.getElementById('preview-party');
-        const previewStatus = document.getElementById('preview-status');
-
-        function updateWtaPreview() {
-            const generateWta = generateWtaSelect.value === '1';
-            const partyType = wtaPartyTypeSelect.value;
-
-            if (!generateWta) {
-                previewStatus.textContent = 'Generation disabled';
-                previewStatus.className = 'text-red-600';
-                previewParty.textContent = 'None';
-                return;
-            }
-
-            previewStatus.textContent = 'Will be generated automatically';
-            previewStatus.className = 'text-green-600';
-
-            switch (partyType) {
-                case 'applicant':
-                    previewParty.textContent = 'First Applicant/Plaintiff';
-                    break;
-                case 'respondent':
-                    previewParty.textContent = 'First Respondent/Defendant';
-                    break;
-                case 'custom':
-                    const selectedParty = wtaSpecificPartySelect.options[wtaSpecificPartySelect.selectedIndex];
-                    previewParty.textContent = selectedParty.value ? selectedParty.text : 'Select specific party';
-                    break;
-            }
-        }
-
-        function updateCustomPartyOptions() {
-            // Clear existing options
-            wtaSpecificPartySelect.innerHTML = '<option value="">Select a party...</option>';
-
-            // Get all parties from the form
-            const applicantRows = document.querySelectorAll('#applicants-table tbody tr');
-            const respondentRows = document.querySelectorAll('#respondents-table tbody tr');
-
-            // Add applicants
-            applicantRows.forEach((row, index) => {
-                const nameInput = row.querySelector('input[name*="[name]"]');
-                if (nameInput && nameInput.value.trim()) {
-                    const option = document.createElement('option');
-                    option.value = `applicant_${index}`;
-                    option.textContent = `Applicant: ${nameInput.value.trim()}`;
-                    wtaSpecificPartySelect.appendChild(option);
-                }
-            });
-
-            // Add respondents
-            respondentRows.forEach((row, index) => {
-                const nameInput = row.querySelector('input[name*="[name]"]');
-                if (nameInput && nameInput.value.trim()) {
-                    const option = document.createElement('option');
-                    option.value = `respondent_${index}`;
-                    option.textContent = `Respondent: ${nameInput.value.trim()}`;
-                    wtaSpecificPartySelect.appendChild(option);
-                }
-            });
-        }
-
-        // Event listeners for WTA configuration
-        if (generateWtaSelect) {
-            generateWtaSelect.addEventListener('change', updateWtaPreview);
-        }
-
-        if (wtaPartyTypeSelect) {
-            wtaPartyTypeSelect.addEventListener('change', function() {
-                const isCustom = this.value === 'custom';
-                if (customPartySelection) {
-                    customPartySelection.style.display = isCustom ? 'block' : 'none';
-                }
-
-                if (isCustom) {
-                    updateCustomPartyOptions();
-                }
-
-                updateWtaPreview();
-            });
-        }
-
-        if (wtaSpecificPartySelect) {
-            wtaSpecificPartySelect.addEventListener('change', updateWtaPreview);
-        }
-
-        // Update custom party options when parties are added/removed
-        const observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-                if (mutation.type === 'childList' && wtaPartyTypeSelect && wtaPartyTypeSelect.value === 'custom') {
-                    updateCustomPartyOptions();
-                    updateWtaPreview();
-                }
-            });
-        });
-
-        // Observe changes in parties tables
-        const applicantsTable = document.getElementById('applicants-table');
-        const respondentsTable = document.getElementById('respondents-table');
-
-        if (applicantsTable) {
-            observer.observe(applicantsTable, { childList: true, subtree: true });
-        }
-        if (respondentsTable) {
-            observer.observe(respondentsTable, { childList: true, subtree: true });
-        }
-
-        // Initial preview update
-        updateWtaPreview();
     });
 
     // Case form submission function
@@ -1636,6 +1505,21 @@
 
             if (!personInCharge || !caseTypeId || !caseStatusId) {
                 alert('Please fill in all required fields');
+                return;
+            }
+
+            // Parties: the side we act for, at least one of our clients, opposing rows need a name
+            const isCreate = !formElement.querySelector('input[name="_method"]');
+            if (isCreate && !alpineData.clientSide) {
+                alert('Please choose which side the firm acts for ("We act for").');
+                return;
+            }
+            if (isCreate && !alpineData.ourParties.some(p => p.client_id)) {
+                alert('Add at least one of our clients from the client list.');
+                return;
+            }
+            if (alpineData.oppParties.some(p => !p.client_id && !(p.name || '').trim())) {
+                alert('Each opposing party needs a name (or remove the empty row).');
                 return;
             }
 

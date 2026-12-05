@@ -92,9 +92,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/case', [CaseController::class, 'index'])->middleware('permission:view-cases')->name('case.index');
     Route::get('/case/create', [CaseController::class, 'create'])->middleware('permission:create-cases')->name('case.create');
     Route::post('/case', [CaseController::class, 'store'])->middleware('permission:create-cases')->name('case.store');
+    Route::middleware('permission:create-cases|edit-cases')->controller(\App\Http\Controllers\CaseTemplateController::class)->group(function () {
+        Route::get('/case-template', 'index')->name('case-template.index');
+        Route::get('/case-template/create', 'create')->name('case-template.create');
+        Route::post('/case-template', 'store')->name('case-template.store');
+        Route::get('/case-template/{id}/edit', 'edit')->name('case-template.edit');
+        Route::put('/case-template/{id}', 'update')->name('case-template.update');
+        Route::delete('/case-template/{id}', 'destroy')->name('case-template.destroy');
+        Route::post('/case-template/{id}/duplicate', 'duplicate')->name('case-template.duplicate');
+    });
     Route::get('/case-archive', [\App\Http\Controllers\CaseArchiveController::class, 'index'])->middleware('permission:view-cases')->name('case.archive');
     Route::put('/case/{id}/retention', [\App\Http\Controllers\CaseArchiveController::class, 'updateRetention'])->middleware('permission:edit-cases')->name('case.retention');
     Route::post('/case/conflict-check', [\App\Http\Controllers\ConflictCheckController::class, 'check'])->middleware('permission:create-cases|edit-cases')->name('case.conflict-check');
+    Route::get('/case/client-options', [CaseController::class, 'clientOptions'])->middleware('permission:create-cases|edit-cases')->name('case.client-options');
     Route::get('/case/{id}', [CaseController::class, 'show'])->middleware('permission:view-cases')->name('case.show');
     Route::get('/case/{id}/edit', [CaseController::class, 'edit'])->middleware('permission:edit-cases')->name('case.edit');
     Route::put('/case/{id}', [CaseController::class, 'update'])->middleware('permission:edit-cases')->name('case.update');

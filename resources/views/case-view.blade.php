@@ -110,13 +110,12 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Our Client's Role</label>
-                            <p class="text-[11px] text-gray-900">{{ $case->client_role ?: 'Not set' }}</p>
+                            <p class="text-[11px] text-gray-900">{{ $case->client_role ?: 'Not set' }}@if($case->client_side) <span class="text-gray-500">({{ \App\Support\LegalConfig::sides($case->sectionCode())[$case->client_side]['label'] ?? ucfirst($case->client_side) }})</span>@endif</p>
                         </div>
                         @php
-                            $kycParty = app(\App\Services\CaseDocumentService::class)->clientParty($case);
-                            $kycClient = $kycParty && $kycParty->ic_passport
-                                ? \App\Models\Client::forFirm($case->firm_id)->where('ic_passport', $kycParty->ic_passport)->first()
-                                : null;
+                            $docService = app(\App\Services\CaseDocumentService::class);
+                            $kycParty = $docService->clientParty($case);
+                            $kycClient = $docService->partyClient($case, $kycParty);
                         @endphp
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Client KYC</label>
@@ -214,7 +213,7 @@
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
                     <div class="flex items-center">
                         <span class="material-icons mr-2 text-xs">person</span>
-                        <h2 class="text-sm font-semibold">{{ $sides['applicant']['label'] }}</h2>
+                        <h2 class="text-sm font-semibold">{{ $sides['applicant']['label'] }}@if($case->client_side === 'applicant') <span class="ml-2 px-1.5 py-0.5 bg-white/20 text-[10px] font-medium" style="border-radius: 2px">We act for this side</span>@endif</h2>
                     </div>
                 </div>
                 <div class="px-0 py-4">
@@ -238,7 +237,14 @@
                                 <tbody class="bg-white divide-y divide-gray-200">
                                     @foreach($applicants as $applicant)
                                         <tr class="hover:bg-grey-50">
-                                            <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">{{ $applicant->name }}</td>
+                                            <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">
+                                                @if($applicant->client_id)
+                                                    <a href="{{ route('client.show', $applicant->client_id) }}" class="text-blue-700 hover:underline">{{ $applicant->name }}</a>
+                                                    <span class="ml-1 px-1.5 py-0.5 text-[10px] font-medium {{ $case->client_side && in_array($applicant->party_type, $case->ourPartyTypes(), true) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}" style="border-radius: 2px">{{ $case->client_side && in_array($applicant->party_type, $case->ourPartyTypes(), true) ? 'Our client' : 'Firm client' }}</span>
+                                                @else
+                                                    {{ $applicant->name }}
+                                                @endif
+                                            </td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->role ?: '-' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->ic_passport ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $applicant->phone ?? 'N/A' }}</td>
@@ -264,7 +270,7 @@
                 <div class="p-2 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white -mx-4 -mt-4">
                     <div class="flex items-center">
                         <span class="material-icons mr-2 text-xs">person_remove</span>
-                        <h2 class="text-sm font-semibold">{{ $sides['respondent']['label'] }}</h2>
+                        <h2 class="text-sm font-semibold">{{ $sides['respondent']['label'] }}@if($case->client_side === 'respondent') <span class="ml-2 px-1.5 py-0.5 bg-white/20 text-[10px] font-medium" style="border-radius: 2px">We act for this side</span>@endif</h2>
                     </div>
                 </div>
                 <div class="px-0 py-4">
@@ -288,7 +294,14 @@
                                 <tbody class="bg-white divide-y divide-gray-200">
                                     @foreach($respondents as $respondent)
                                         <tr class="hover:bg-grey-50">
-                                            <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">{{ $respondent->name }}</td>
+                                            <td class="pl-7 pr-3 py-2 text-[11px] text-gray-900 font-medium">
+                                                @if($respondent->client_id)
+                                                    <a href="{{ route('client.show', $respondent->client_id) }}" class="text-blue-700 hover:underline">{{ $respondent->name }}</a>
+                                                    <span class="ml-1 px-1.5 py-0.5 text-[10px] font-medium {{ $case->client_side && in_array($respondent->party_type, $case->ourPartyTypes(), true) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}" style="border-radius: 2px">{{ $case->client_side && in_array($respondent->party_type, $case->ourPartyTypes(), true) ? 'Our client' : 'Firm client' }}</span>
+                                                @else
+                                                    {{ $respondent->name }}
+                                                @endif
+                                            </td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->role ?: '-' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->ic_passport ?? 'N/A' }}</td>
                                             <td class="px-3 py-2 text-[11px] text-gray-900">{{ $respondent->phone ?? 'N/A' }}</td>

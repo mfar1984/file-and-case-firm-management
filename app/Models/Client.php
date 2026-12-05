@@ -117,9 +117,29 @@ class Client extends Model
         return $this->hasOne(ClientAddress::class)->where('is_primary', true);
     }
 
+    /** Case parties linked to this client (cases where the firm acts for them). */
+    public function caseParties()
+    {
+        return $this->hasMany(CaseParty::class);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Shape used by the case form's client picker. */
+    public function toCaseOption(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'ic' => $this->ic_passport ?? '',
+            'phone' => $this->phone ?? '',
+            'email' => $this->email ?? '',
+            'gender' => $this->gender ?? '',
+            'nationality' => $this->nationality ?? '',
+        ];
     }
 
 

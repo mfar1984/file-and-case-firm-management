@@ -44,6 +44,7 @@ class CaseFile extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Scopes\ClientPortalScope('case_ref'));
         // Each new file starts its own version group unless it is added as a new version.
         static::creating(function (CaseFile $file) {
             $file->document_group = $file->document_group ?: (string) \Illuminate\Support\Str::uuid();

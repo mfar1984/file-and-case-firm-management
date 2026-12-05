@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\CaseTemplate;
 use App\Models\CaseWorkflow;
 use App\Models\CaseWorkflowStep;
 use App\Models\CourtCase;
 use App\Models\WorkflowTemplate;
+use App\Scopes\FirmScope;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +64,49 @@ class WorkflowService
 
             return $workflow;
         });
+    }
+
+    /**
+     * Start the right workflow for a new case without asking: the one linked to the
+     * case template, otherwise the only active template for the case section and the
+     * side we act for. Returns null when there is no single match (the case page
+     * then keeps suggesting templates) or the case already has a workflow.
+     */
+    public function autoStart(CourtCase $case, ?int $userId): ?CaseWorkflow
+    {
+        if (CaseWorkflow::where('case_id', $case->id)->exists()) {
+            return null;
+        }
+
+        $templates = WorkflowTemplate::withoutGlobalScope(FirmScope::class)
+            ->where('firm_id', $case->firm_id)->active()->with('steps');
+
+        $template = null;
+        if ($case->case_template_id) {
+            $linked = CaseTemplate::withoutGlobalScope(FirmScope::class)
+                ->where('firm_id', $case->firm_id)->find($case->case_template_id);
+            if ($linked && $linked->workflow_template_id) {
+                $template = (clone $templates)->find($linked->workflow_template_id);
+            }
+        }
+
+        $section = $case->sectionCode();
+        if (! $template && $section) {
+            $candidates = (clone $templates)->where('section_code', $section)->get();
+            $sideMatches = $case->client_side ? $candidates->where('client_side', $case->client_side) : collect();
+            $anySide = $candidates->whereNull('client_side');
+            if ($sideMatches->count() === 1) {
+                $template = $sideMatches->first();
+            } elseif ($sideMatches->isEmpty() && $anySide->count() === 1) {
+                $template = $anySide->first();
+            }
+        }
+
+        if (! $template || $template->steps->isEmpty()) {
+            return null;
+        }
+
+        return $this->start($case, $template, Carbon::parse($case->created_at ?? now())->startOfDay(), $userId);
     }
 
     public function recalculate(CaseWorkflow $workflow): void

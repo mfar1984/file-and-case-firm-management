@@ -46,50 +46,34 @@ class QuotationController extends Controller
         // Case options and prefill map (applicant/respondent basic contact + address)
         $caseOptions = CourtCase::with(['parties' => function ($q) {
             $q->orderBy('id');
-        }])->orderBy('case_number')->get(['id', 'case_number']);
+        }])->orderBy('case_number')->get(['id', 'case_number', 'client_side', 'client_role', 'firm_id', 'section']);
 
-        $casePrefill = $caseOptions->map(function ($c) {
+        $docs = app(\App\Services\CaseDocumentService::class);
+        $casePrefill = $caseOptions->map(function ($c) use ($docs) {
             $app = $c->parties->firstWhere('party_type', 'plaintiff')
                 ?? $c->parties->firstWhere('party_type', 'applicant');
             $resp = $c->parties->firstWhere('party_type', 'defendant')
                 ?? $c->parties->firstWhere('party_type', 'respondent');
+            // The customer we bill: the first linked client on the side we act for.
+            $ours = $c->ourParties()->first(fn ($p) => $p->client_id) ?? $docs->clientParty($c);
 
-            $appAddress = '';
-            $respAddress = '';
-            if ($app) {
-                $client = Client::where('name', $app->name)
-                    ->where(function ($q) use ($app) {
-                        if (isset($app->ic_passport)) {
-                            $q->where('ic_passport', $app->ic_passport);
-                        }
-                    })->first();
-                $appAddress = optional(optional($client)->primaryAddress)->full_address ?? '';
-            }
-            if ($resp) {
-                $client = Client::where('name', $resp->name)
-                    ->where(function ($q) use ($resp) {
-                        if (isset($resp->ic_passport)) {
-                            $q->where('ic_passport', $resp->ic_passport);
-                        }
-                    })->first();
-                $respAddress = optional(optional($client)->primaryAddress)->full_address ?? '';
-            }
+            $contact = function ($party) use ($docs, $c) {
+                $client = $docs->partyClient($c, $party);
+
+                return [
+                    'name' => $party->name ?? '',
+                    'phone' => $party->phone ?? '',
+                    'email' => $party->email ?? '',
+                    'address' => optional(optional($client)->primaryAddress)->full_address ?? '',
+                ];
+            };
 
             return [
                 'id' => $c->id,
                 'case_number' => $c->case_number,
-                'applicant' => [
-                    'name' => $app->name ?? '',
-                    'phone' => $app->phone ?? '',
-                    'email' => $app->email ?? '',
-                    'address' => $appAddress,
-                ],
-                'respondent' => [
-                    'name' => $resp->name ?? '',
-                    'phone' => $resp->phone ?? '',
-                    'email' => $resp->email ?? '',
-                    'address' => $respAddress,
-                ],
+                'our_client' => $contact($ours),
+                'applicant' => $contact($app),
+                'respondent' => $contact($resp),
             ];
         })->keyBy('id');
 

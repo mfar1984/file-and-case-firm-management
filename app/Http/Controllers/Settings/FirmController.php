@@ -73,6 +73,7 @@ class FirmController extends Controller
             app(\App\Services\FirmReferenceData::class)->copy((int) $sourceFirmId, $firm);
         }
         \App\Support\DefaultWorkflowTemplates::install($firm->id);
+        \App\Support\DefaultCaseTemplates::install($firm->id);
 
         // Log activity
         activity()

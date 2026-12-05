@@ -30,7 +30,7 @@ class CaseController extends Controller
         $user = auth()->user();
 
         // Check if user is a Client
-        if ($user->hasRole('Client')) {
+        if (\App\Support\ClientPortal::isPortalUser($user->id)) {
             return $this->clientCaseIndex($user);
         }
 
@@ -71,28 +71,8 @@ class CaseController extends Controller
      */
     private function clientCaseIndex($user)
     {
-        // Get client record linked to this user
-        $client = Client::where('user_id', $user->id)->first();
-        
-        // If no client linked, try to find by email
-        if (!$client) {
-            $client = Client::where('email', $user->email)->first();
-        }
-        
-        $clientCaseIds = [];
-        
-        if ($client) {
-            // Get cases where this client is a party (by name or IC)
-            $clientCaseIds = CaseParty::where(function($query) use ($client, $user) {
-                $query->where('name', 'LIKE', '%' . $client->name . '%')
-                      ->orWhere('ic_passport', $client->ic_passport)
-                      ->orWhere('email', $user->email);
-            })->pluck('case_id')->unique()->toArray();
-        } else {
-            // Fallback: find by user email in case parties
-            $clientCaseIds = CaseParty::where('email', $user->email)
-                ->pluck('case_id')->unique()->toArray();
-        }
+        // Cases where one of the parties is linked to this user's client record.
+        $clientCaseIds = \App\Support\ClientPortal::caseIdsForUser($user->id);
         
         // Get only client's cases
         $cases = CourtCase::whereIn('id', $clientCaseIds)
@@ -105,7 +85,7 @@ class CaseController extends Controller
         return view('case', compact('cases', 'caseStatuses'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $partners = Partner::where('status', 'active')->orderBy('firm_name')->get();
         $caseTypes = \App\Models\CaseType::active()->orderBy('description')->get();
@@ -139,7 +119,12 @@ class CaseController extends Controller
         }
         $initiatingDocuments = CaseInitiatingDocument::with('sectionType')->active()->ordered()->get();
 
-        return view('case-create', compact('partners', 'caseTypes', 'caseStatuses', 'clients', 'fileTypes', 'categoryStatuses', 'firms', 'sectionTypes', 'initiatingDocuments', 'customFields'));
+        // Case templates: "Start from template" (?template=ID) pre-fills the form.
+        $caseTemplates = \App\Models\CaseTemplate::active()->orderBy('sort_order')->orderBy('name')->get();
+        $templateId = $request->integer('template') ?: (int) old('case_template_id');
+        $caseTemplate = $templateId ? $caseTemplates->firstWhere('id', $templateId) : null;
+
+        return view('case-create', compact('partners', 'caseTypes', 'caseStatuses', 'clients', 'fileTypes', 'categoryStatuses', 'firms', 'sectionTypes', 'initiatingDocuments', 'customFields', 'caseTemplates', 'caseTemplate'));
     }
 
     public function show($id)
@@ -398,8 +383,16 @@ class CaseController extends Controller
             'name_of_property' => 'nullable|string|max:500',
             'others_document' => 'nullable|string|max:500',
             'client_role' => 'nullable|string|max:100',
+            'client_side' => 'nullable|in:applicant,respondent',
+            'case_template_id' => 'nullable|integer',
             'plaintiffs.*.role' => 'nullable|string|max:100',
             'defendants.*.role' => 'nullable|string|max:100',
+            'plaintiffs.*.name' => 'nullable|string|max:255',
+            'defendants.*.name' => 'nullable|string|max:255',
+            'plaintiffs.*.ic' => 'nullable|string|max:50',
+            'defendants.*.ic' => 'nullable|string|max:50',
+            'plaintiffs.*.client_id' => 'nullable|integer',
+            'defendants.*.client_id' => 'nullable|integer',
         ];
 
         // Dynamic validation based on section type
@@ -412,6 +405,14 @@ class CaseController extends Controller
         // Remove case_title requirement since we use custom fields for title
 
         $request->validate($rules);
+
+        // A new case must say which side we act for and name at least one of our clients there.
+        if (! $request->client_side) {
+            return back()->withInput()->withErrors(['client_side' => 'Please choose which side the firm acts for.']);
+        }
+        if (! $this->hasClientOnOurSide($request)) {
+            return back()->withInput()->withErrors(['client_parties' => 'Add at least one client (from the client list) on the side the firm acts for.']);
+        }
 
         // Custom validation for case_type_id and case_status_id with firm scope
         if (!$caseType) {
@@ -439,16 +440,8 @@ class CaseController extends Controller
             }
 
             if (!$caseNumber) {
-                // Get first plaintiff/applicant name for abbreviation
-                $firstClientName = null;
-                if ($request->has('plaintiffs') && is_array($request->plaintiffs)) {
-                    foreach ($request->plaintiffs as $plaintiff) {
-                        if (!empty($plaintiff['name'])) {
-                            $firstClientName = $plaintiff['name'];
-                            break;
-                        }
-                    }
-                }
+                // Our client's name gives the abbreviation (e.g. 2025-CA-1-MFBAR)
+                $firstClientName = $this->firstClientName($request);
 
                 // Generate case number with section and client info
                 $caseNumber = CourtCase::generateCaseNumber(
@@ -487,12 +480,14 @@ class CaseController extends Controller
                 'claim_amount' => $request->claim_amount,
                 'created_by' => auth()->id(),
                 'firm_id' => $firmId,
+                'case_template_id' => $request->case_template_id ? \App\Models\CaseTemplate::whereKey($request->case_template_id)->value('id') : null,
                 // New persisted fields
                 'person_in_charge' => $request->person_in_charge,
                 'court_ref' => $request->court_ref,
                 'jurisdiction' => $request->jurisdiction,
                 'section' => $request->section,
                 'client_role' => $request->client_role,
+                'client_side' => $request->client_side ?: null,
                 'initiating_document' => $request->initiating_document,
                 // Conveyancing specific fields
                 'name_of_property' => $request->name_of_property,
@@ -505,115 +500,8 @@ class CaseController extends Controller
                 throw $e; // Re-throw to be caught by outer try-catch
             }
 
-            // Add plaintiffs (applicants)
-            if ($request->has('plaintiffs')) {
-                foreach ($request->plaintiffs as $plaintiff) {
-                    if (!empty($plaintiff['ic'])) {
-                        // Check if client exists
-                        $existingClient = \App\Models\Client::where('ic_passport', $plaintiff['ic'])->first();
-                        
-                        if ($existingClient) {
-                            // Use existing client
-                            CaseParty::create([
-                                'case_id' => $case->id,
-                                'party_type' => 'plaintiff',
-                                'role' => $plaintiff['role'] ?? null,
-                                'name' => $existingClient->name,
-                                'ic_passport' => $existingClient->ic_passport,
-                                'phone' => $existingClient->phone,
-                                'email' => $existingClient->email,
-                                'username' => $existingClient->username ?? null,
-                                'password' => null,
-                                'gender' => $existingClient->gender,
-                                'nationality' => $existingClient->nationality,
-                                'firm_id' => $case->firm_id,
-                            ]);
-                        } else {
-                            // Create new client without user account
-                            $newClient = \App\Models\Client::create([
-                                'name' => $plaintiff['name'],
-                                'ic_passport' => $plaintiff['ic'],
-                                'phone' => $plaintiff['phone'],
-                                'email' => $plaintiff['email'],
-                                'gender' => $plaintiff['gender'],
-                                'nationality' => $plaintiff['nationality'],
-                                'party_type' => 'applicant',
-                                'status' => 'active',
-                            ]);
-                            
-                            CaseParty::create([
-                                'case_id' => $case->id,
-                                'party_type' => 'plaintiff',
-                                'role' => $plaintiff['role'] ?? null,
-                                'name' => $newClient->name,
-                                'ic_passport' => $newClient->ic_passport,
-                                'phone' => $newClient->phone,
-                                'email' => $newClient->email,
-                                'username' => null,
-                                'password' => null,
-                                'gender' => $newClient->gender,
-                                'nationality' => $newClient->nationality,
-                                'firm_id' => $case->firm_id,
-                            ]);
-                        }
-                    }
-                }
-            }
-
-            // Add defendants (respondents)
-            if ($request->has('defendants')) {
-                foreach ($request->defendants as $defendant) {
-                    if (!empty($defendant['ic'])) {
-                        // Check if client exists
-                        $existingClient = \App\Models\Client::where('ic_passport', $defendant['ic'])->first();
-                        
-                        if ($existingClient) {
-                            // Use existing client
-                            CaseParty::create([
-                                'case_id' => $case->id,
-                                'party_type' => 'defendant',
-                                'role' => $defendant['role'] ?? null,
-                                'name' => $existingClient->name,
-                                'ic_passport' => $existingClient->ic_passport,
-                                'phone' => $existingClient->phone,
-                                'email' => $existingClient->email,
-                                'username' => $existingClient->username ?? null,
-                                'password' => null,
-                                'gender' => $existingClient->gender,
-                                'nationality' => $existingClient->nationality,
-                                'firm_id' => $case->firm_id,
-                            ]);
-                        } else {
-                            // Create new client without user account
-                            $newClient = \App\Models\Client::create([
-                                'name' => $defendant['name'],
-                                'ic_passport' => $defendant['ic'],
-                                'phone' => $defendant['phone'],
-                                'email' => $defendant['email'],
-                                'gender' => $defendant['gender'],
-                                'nationality' => $defendant['nationality'],
-                                'party_type' => 'respondent',
-                                'status' => 'active',
-                            ]);
-                            
-                            CaseParty::create([
-                                'case_id' => $case->id,
-                                'party_type' => 'defendant',
-                                'role' => $defendant['role'] ?? null,
-                                'name' => $newClient->name,
-                                'ic_passport' => $newClient->ic_passport,
-                                'phone' => $newClient->phone,
-                                'email' => $newClient->email,
-                                'username' => null,
-                                'password' => null,
-                                'gender' => $newClient->gender,
-                                'nationality' => $newClient->nationality,
-                                'firm_id' => $case->firm_id,
-                            ]);
-                        }
-                    }
-                }
-            }
+            // Parties: our clients are linked by client_id, opposing parties are typed in.
+            $this->syncParties($case, $request);
 
             // Add partners
             if ($request->has('partners')) {
@@ -675,7 +563,9 @@ class CaseController extends Controller
                                 $addressLines = preg_split('/\r?\n/', $selectedParty->address);
                             } else {
                                 // Try fetch from Client by IC and use its addresses
-                                $client = \App\Models\Client::where('ic_passport', $selectedParty?->ic_passport)->with('addresses')->first();
+                                $client = $selectedParty->client_id
+                                    ? Client::with('addresses')->find($selectedParty->client_id)
+                                    : ($selectedParty->ic_passport ? Client::where('ic_passport', $selectedParty->ic_passport)->with('addresses')->first() : null);
                         if ($client) {
                             if ($client->addresses && $client->addresses->count()) {
                                 $addr = $client->addresses->first();
@@ -753,9 +643,14 @@ class CaseController extends Controller
             // Handle custom field values
             $this->handleCustomFieldValues($case, $request);
 
+            // Start the workflow of the case template (or the only one for this section and side).
+            $workflow = app(\App\Services\WorkflowService::class)->autoStart($case->fresh(), auth()->id());
+
             DB::commit();
 
-            return redirect()->route('case.index')->with('success', 'Case created successfully!');
+            return redirect()->route('case.show', $case->id)->with('success', $workflow
+                ? "Case created. Workflow \"{$workflow->name}\" started."
+                : 'Case created successfully!');
             
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1255,8 +1150,16 @@ class CaseController extends Controller
             'name_of_property' => 'nullable|string|max:500',
             'others_document' => 'nullable|string|max:500',
             'client_role' => 'nullable|string|max:100',
+            'client_side' => 'nullable|in:applicant,respondent',
+            'case_template_id' => 'nullable|integer',
             'plaintiffs.*.role' => 'nullable|string|max:100',
             'defendants.*.role' => 'nullable|string|max:100',
+            'plaintiffs.*.name' => 'nullable|string|max:255',
+            'defendants.*.name' => 'nullable|string|max:255',
+            'plaintiffs.*.ic' => 'nullable|string|max:50',
+            'defendants.*.ic' => 'nullable|string|max:50',
+            'plaintiffs.*.client_id' => 'nullable|integer',
+            'defendants.*.client_id' => 'nullable|integer',
         ];
 
         // Dynamic validation based on section type (same as store method)
@@ -1292,6 +1195,7 @@ class CaseController extends Controller
 
         try {
             DB::beginTransaction();
+            $sideBefore = [(string) $case->section, (string) $case->client_side];
 
             $case->update([
                 'case_number' => $request->case_ref,
@@ -1308,55 +1212,17 @@ class CaseController extends Controller
                 'jurisdiction' => $request->jurisdiction,
                 'section' => $request->section,
                 'client_role' => $request->client_role,
+                'client_side' => $request->client_side ?: null,
                 'initiating_document' => $request->initiating_document,
                 // Conveyancing specific fields
                 'name_of_property' => $request->name_of_property,
                 'others_document' => $request->others_document,
             ]);
 
-            // Update parties (plaintiffs and defendants)
-            // Delete existing parties first
+            // Update parties: replace them with what the form sent.
             $case->parties()->delete();
-
-            // Add updated plaintiffs
-            if ($request->has('plaintiffs')) {
-                foreach ($request->plaintiffs as $plaintiff) {
-                    if (!empty($plaintiff['ic'])) {
-                        \App\Models\CaseParty::create([
-                            'case_id' => $case->id,
-                            'party_type' => 'plaintiff',
-                                'role' => $plaintiff['role'] ?? null,
-                            'name' => $plaintiff['name'],
-                            'ic_passport' => $plaintiff['ic'],
-                            'phone' => $plaintiff['phone'] ?? '',
-                            'email' => $plaintiff['email'] ?? '',
-                            'gender' => $plaintiff['gender'] ?? '',
-                            'nationality' => $plaintiff['nationality'] ?? '',
-                            'firm_id' => $case->firm_id,
-                        ]);
-                    }
-                }
-            }
-
-            // Add updated defendants
-            if ($request->has('defendants')) {
-                foreach ($request->defendants as $defendant) {
-                    if (!empty($defendant['ic'])) {
-                        \App\Models\CaseParty::create([
-                            'case_id' => $case->id,
-                            'party_type' => 'defendant',
-                                'role' => $defendant['role'] ?? null,
-                            'name' => $defendant['name'],
-                            'ic_passport' => $defendant['ic'],
-                            'phone' => $defendant['phone'] ?? '',
-                            'email' => $defendant['email'] ?? '',
-                            'gender' => $defendant['gender'] ?? '',
-                            'nationality' => $defendant['nationality'] ?? '',
-                            'firm_id' => $case->firm_id,
-                        ]);
-                    }
-                }
-            }
+            $this->syncParties($case, $request);
+            $case->unsetRelation('parties');
 
             // Update partners
             // Delete existing partners first
@@ -1409,7 +1275,9 @@ class CaseController extends Controller
                                 $addressLines = preg_split('/\r?\n/', $selectedParty->address);
                             } else {
                                 // Try fetch from Client by IC and use its addresses
-                                $client = \App\Models\Client::where('ic_passport', $selectedParty?->ic_passport)->with('addresses')->first();
+                                $client = $selectedParty->client_id
+                                    ? Client::with('addresses')->find($selectedParty->client_id)
+                                    : ($selectedParty->ic_passport ? Client::where('ic_passport', $selectedParty->ic_passport)->with('addresses')->first() : null);
                                 if ($client) {
                                     if ($client->addresses && $client->addresses->count()) {
                                         $addr = $client->addresses->first();
@@ -1476,9 +1344,17 @@ class CaseController extends Controller
             // Handle custom field values
             $this->handleCustomFieldValues($case, $request);
 
+            // Section or the side we act for was filled in now: start the matching workflow if none yet.
+            $workflow = null;
+            if ($sideBefore !== [(string) $case->section, (string) $case->client_side]) {
+                $workflow = app(\App\Services\WorkflowService::class)->autoStart($case->fresh(), auth()->id());
+            }
+
             DB::commit();
 
-            return redirect()->route('case.show', $case->id)->with('success', 'Case updated successfully');
+            return redirect()->route('case.show', $case->id)->with('success', $workflow
+                ? "Case updated. Workflow \"{$workflow->name}\" started."
+                : 'Case updated successfully');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -1489,12 +1365,26 @@ class CaseController extends Controller
     /**
      * Get selected party for Warrant to Act based on user selection
      */
+    /** Client list for the case form picker (reloaded after registering a client in another tab). */
+    public function clientOptions()
+    {
+        return response()->json(
+            Client::orderBy('name')->get()->map->toCaseOption()->values()
+        );
+    }
+
     private function getSelectedPartyForWta($case, $request)
     {
-        $wtaPartyType = $request->input('wta_party_type', 'applicant');
+        $wtaPartyType = $request->input('wta_party_type', 'our_client');
         $wtaSpecificParty = $request->input('wta_specific_party');
 
         switch ($wtaPartyType) {
+            case 'our_client':
+                $ours = $case->parties->whereIn('party_type', $case->ourPartyTypes());
+
+                return $ours->firstWhere('client_id', '!=', null) ?? $ours->first()
+                    ?? $case->parties->firstWhere('client_id', '!=', null) ?? $case->parties->first();
+
             case 'respondent':
                 // Get first respondent/defendant
                 return $case->parties->where('party_type', 'defendant')->first() ??
@@ -1646,5 +1536,81 @@ class CaseController extends Controller
             default:
                 return $value;
         }
+    }
+
+    /** Form key => stored party_type, and which side each belongs to. */
+    private const PARTY_GROUPS = ['plaintiffs' => ['plaintiff', 'applicant'], 'defendants' => ['defendant', 'respondent']];
+
+    /**
+     * Save the parties posted by the case form. A row with a client_id is one of our
+     * clients: its details come from the client record. Other rows are typed in
+     * (usually the opposing side) and need at least a name. No client records are
+     * created here.
+     */
+    private function syncParties(CourtCase $case, Request $request): void
+    {
+        foreach (self::PARTY_GROUPS as $key => [$partyType]) {
+            foreach ((array) $request->input($key, []) as $row) {
+                $client = $this->ownClient($row['client_id'] ?? null, $case->firm_id);
+                $name = trim((string) ($client->name ?? ($row['name'] ?? '')));
+                if ($name === '') {
+                    continue;
+                }
+
+                CaseParty::create([
+                    'case_id' => $case->id,
+                    'client_id' => $client?->id,
+                    'party_type' => $partyType,
+                    'role' => ($row['role'] ?? null) ?: null,
+                    'name' => $name,
+                    'ic_passport' => $client ? $client->ic_passport : (trim((string) ($row['ic'] ?? '')) ?: null),
+                    'phone' => $client ? $client->phone : ($row['phone'] ?? null),
+                    'email' => $client ? $client->email : ($row['email'] ?? null),
+                    'gender' => $client ? $client->gender : ($row['gender'] ?? null),
+                    'nationality' => $client ? $client->nationality : ($row['nationality'] ?? null),
+                    'firm_id' => $case->firm_id,
+                ]);
+            }
+        }
+    }
+
+    /** A client of the given firm, or null. */
+    private function ownClient($clientId, $firmId): ?Client
+    {
+        if (! $clientId || ! ctype_digit((string) $clientId)) {
+            return null;
+        }
+
+        return Client::withoutGlobalScope(\App\Scopes\FirmScope::class)
+            ->where('firm_id', $firmId)->find((int) $clientId);
+    }
+
+    private function hasClientOnOurSide(Request $request): bool
+    {
+        $key = $request->client_side === 'respondent' ? 'defendants' : 'plaintiffs';
+        $firmId = session('current_firm_id') ?? auth()->user()->firm_id;
+
+        return collect((array) $request->input($key, []))
+            ->contains(fn ($row) => $this->ownClient($row['client_id'] ?? null, $firmId) !== null);
+    }
+
+    /** Name of the first client on our side, for the case number abbreviation. */
+    private function firstClientName(Request $request): ?string
+    {
+        $ours = $request->client_side === 'respondent' ? 'defendants' : 'plaintiffs';
+        foreach ([$ours, $ours === 'plaintiffs' ? 'defendants' : 'plaintiffs'] as $key) {
+            foreach ((array) $request->input($key, []) as $row) {
+                if (! empty($row['client_id']) && ! empty($row['name'])) {
+                    return $row['name'];
+                }
+            }
+        }
+        foreach ((array) $request->input('plaintiffs', []) as $row) {
+            if (! empty($row['name'])) {
+                return $row['name'];
+            }
+        }
+
+        return null;
     }
 }

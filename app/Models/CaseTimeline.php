@@ -12,6 +12,12 @@ class CaseTimeline extends Model
 {
     use HasFactory, LogsActivity, HasFirmScope;
 
+    protected static function booted(): void
+    {
+        // Portal clients only see their own cases.
+        static::addGlobalScope(new \App\Scopes\ClientPortalScope('case_id'));
+    }
+
     protected $fillable = [
         'case_id',
         'event_type',

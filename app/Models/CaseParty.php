@@ -12,8 +12,15 @@ class CaseParty extends Model
 {
     use HasFactory, LogsActivity, HasFirmScope;
 
+    protected static function booted(): void
+    {
+        // Portal clients only see their own cases.
+        static::addGlobalScope(new \App\Scopes\ClientPortalScope('case_id'));
+    }
+
     protected $fillable = [
         'case_id',
+        'client_id',
         'party_type',
         'role',
         'name',
@@ -26,6 +33,12 @@ class CaseParty extends Model
         'nationality',
         'firm_id',
     ];
+
+    /** Set when this party is one of the firm's clients. */
+    public function client()
+    {
+        return $this->belongsTo(Client::class);
+    }
 
     public function case()
     {
