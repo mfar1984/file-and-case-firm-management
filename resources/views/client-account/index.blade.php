@@ -16,11 +16,20 @@
                     </div>
                     <p class="text-xs text-gray-500 mt-1 ml-8">Money held in trust for clients, per case (Solicitors' Accounts Rules). Record entries from the case ledger. These entries are kept apart from the office general ledger.</p>
                 </div>
+                <div class="flex flex-col items-end gap-2">
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('client-account.balances') }}" class="btn btn-secondary"><span class="material-icons text-xs mr-1">list_alt</span>Ledger Balances</a>
+                    <a href="{{ route('client-account.reconciliations.index') }}" class="btn btn-secondary"><span class="material-icons text-xs mr-1">fact_check</span>Reconciliation</a>
+                    @if(\App\Helpers\PermissionHelper::hasPermission('reconcile-client-account'))
+                    <a href="{{ route('bank-accounts.index') }}" class="btn btn-secondary"><span class="material-icons text-xs mr-1">account_balance</span>Bank Accounts</a>
+                    @endif
+                </div>
                 <form method="GET" class="flex items-center gap-2">
                     <input type="text" name="q" value="{{ $search }}" placeholder="Search case no. or title" class="px-3 py-2 border border-gray-300 rounded-sm text-xs w-56 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     @if($showZero)<input type="hidden" name="all" value="1">@endif
                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-sm text-xs font-medium flex items-center"><span class="material-icons text-xs mr-1">search</span>Search</button>
                 </form>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-4 mt-4 ml-8">
                 <div class="px-4 py-2 bg-emerald-50 border border-emerald-200" style="border-radius: 2px">

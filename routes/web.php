@@ -229,6 +229,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/client-account', [\App\Http\Controllers\ClientAccountController::class, 'index'])->middleware('permission:view-accounting')->name('client-account.index');
     Route::get('/client-account/case/{id}', [\App\Http\Controllers\ClientAccountController::class, 'ledger'])->middleware('permission:view-accounting')->name('client-account.ledger');
     Route::post('/client-account/case/{id}', [\App\Http\Controllers\ClientAccountController::class, 'store'])->middleware('permission:create-receipts')->name('client-account.store');
+    Route::get('/client-account/balances', [\App\Http\Controllers\ClientAccountController::class, 'balances'])->middleware('permission:view-accounting')->name('client-account.balances');
+    Route::get('/client-account/balances/pdf', [\App\Http\Controllers\ClientAccountController::class, 'balancesPdf'])->middleware('permission:view-accounting')->name('client-account.balances.pdf');
+    Route::controller(\App\Http\Controllers\BankAccountController::class)->middleware('permission:reconcile-client-account')->group(function () {
+        Route::get('/client-account/banks', 'index')->name('bank-accounts.index');
+        Route::post('/client-account/banks', 'store')->name('bank-accounts.store');
+        Route::put('/client-account/banks/{id}', 'update')->name('bank-accounts.update');
+        Route::delete('/client-account/banks/{id}', 'destroy')->name('bank-accounts.destroy');
+    });
+    Route::controller(\App\Http\Controllers\ClientAccountReconciliationController::class)->prefix('/client-account/reconciliations')->name('client-account.reconciliations.')->group(function () {
+        Route::get('/', 'index')->middleware('permission:view-accounting')->name('index');
+        Route::post('/', 'store')->middleware('permission:reconcile-client-account')->name('store');
+        Route::get('/{id}', 'show')->middleware('permission:view-accounting')->name('show');
+        Route::put('/{id}', 'update')->middleware('permission:reconcile-client-account')->name('update');
+        Route::post('/{id}/assign', 'assignUnassigned')->middleware('permission:reconcile-client-account')->name('assign');
+        Route::post('/{id}/sign-off', 'signOff')->middleware('permission:approve-reconciliation')->name('sign-off');
+        Route::post('/{id}/reopen', 'reopen')->middleware('permission:approve-reconciliation')->name('reopen');
+        Route::delete('/{id}', 'destroy')->middleware('permission:reconcile-client-account')->name('destroy');
+        Route::get('/{id}/pdf', 'pdf')->middleware('permission:view-accounting')->name('pdf');
+    });
     Route::post('/client-account/case/{id}/transactions/{txn}/void', [\App\Http\Controllers\ClientAccountController::class, 'void'])->middleware('permission:delete-receipts')->name('client-account.void');
 
     Route::get('/bill', [BillController::class, 'index'])->middleware('permission:view-accounting')->name('bill.index');

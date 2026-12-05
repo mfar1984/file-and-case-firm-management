@@ -61,6 +61,8 @@ class RolePermissionSeeder extends Seeder
             'create-bills',
             'edit-bills',
             'delete-bills',
+            'reconcile-client-account', // prepare client account reconciliations, manage bank accounts
+            'approve-reconciliation',   // sign off (lock) a reconciliation: partners
             
             // Calendar
             'view-calendar',

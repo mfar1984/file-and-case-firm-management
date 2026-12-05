@@ -33,17 +33,24 @@ class ClientAccountTransaction extends Model
     protected $fillable = [
         'firm_id', 'case_id', 'txn_date', 'type', 'amount', 'method', 'reference', 'payee',
         'description', 'receipt_id', 'tax_invoice_id', 'created_by', 'voided_at', 'voided_by', 'void_reason',
+        'bank_account_id', 'cleared_date', 'cleared_by',
     ];
 
     protected $casts = [
         'txn_date' => 'date',
         'amount' => 'decimal:2',
         'voided_at' => 'datetime',
+        'cleared_date' => 'date',
     ];
 
     public function courtCase()
     {
         return $this->belongsTo(CourtCase::class, 'case_id');
+    }
+
+    public function bankAccount()
+    {
+        return $this->belongsTo(BankAccount::class)->withoutGlobalScope(\App\Scopes\FirmScope::class);
     }
 
     public function receipt()

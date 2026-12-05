@@ -63,6 +63,7 @@ final class Roles
                     'create-receipts', 'edit-receipts', 'delete-receipts', // delete-receipts also voids client account entries
                     'create-vouchers', 'edit-vouchers',
                     'create-bills', 'edit-bills',
+                    'reconcile-client-account',
                     'view-calendar', 'view-reports', 'export-reports'],
             ],
         ];

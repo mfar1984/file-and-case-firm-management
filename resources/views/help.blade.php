@@ -154,6 +154,7 @@
                 <div class="font-semibold text-gray-800 mb-2 flex items-center"><span class="material-icons text-base text-green-600 mr-2">account_balance_wallet</span>Akaun</div>
                 <ul class="list-disc ml-5 space-y-1">
                     <li>Rekod wang klien dalam Akaun Klien; jangan campur dengan wang pejabat.</li>
+                    <li>Setiap bulan, buat penyelarasan akaun klien (Accounting &gt; Reconciliation) dan minta Rakan Kongsi menandatanganinya.</li>
                     <li>Keluarkan Quotation, Tax Invoice dan Receipt dari menu Accounting.</li>
                     <li>Semak General Ledger dan laporan bulanan.</li>
                 </ul>
@@ -177,6 +178,8 @@
                 ['Tarikh akhir jatuh pada hujung minggu atau cuti umum?', 'Tarikh akhir yang dikira daripada SLA dialih ke hari bekerja seterusnya. Tarikh yang ditaip sendiri tidak diubah. Hari hujung minggu dan cuti umum firma ditetapkan di Settings > Global Config > Working Days & Public Holidays.'],
                 ['Bagaimana menetapkan semula kata laluan staf?', 'Di Settings > User Management, buka pengguna dan tekan Reset Password. Pengguna menerima e-mel dengan pautan untuk memilih kata laluan baru.'],
                 ['Bagaimana memberi klien akses portal?', 'Buka halaman klien (Case > Client List), bahagian Portal Access, tekan Give portal access. Atau tanda kotak portal semasa daftar klien. Klien menerima e-mel untuk menetapkan kata laluan. Jika pautan tamat tempoh, tekan Send password link di bahagian yang sama. Jangan cipta akaun klien di User Management.'],
+                ['Bagaimana membuat penyelarasan akaun klien bulanan?', 'Daftar akaun bank klien dahulu di Accounting > Bank Accounts. Kemudian di Accounting > Reconciliation, pilih bank dan bulan, dan masukkan baki penyata bank pada hujung bulan. Tanda setiap entri yang sudah muncul dalam penyata berserta tarikhnya. Sistem menyemak dua perkara: baki bank selepas pelarasan sama dengan buku tunai, dan buku tunai sama dengan jumlah baki lejar klien. Bila kedua-duanya seimbang, Rakan Kongsi tekan Sign Off. Selepas itu entri bulan tersebut dikunci dan tidak boleh ditambah atau dibatalkan. Untuk membetulkannya, Rakan Kongsi boleh Reopen penyelarasan terkini dengan sebab.'],
+                ['Apa itu baki debit dan baki dorman?', 'Baki debit bermaksud kes itu telah membayar keluar lebih daripada wang yang diterima. Ini tidak dibenarkan, dan penyelarasan tidak boleh ditandatangani selagi ada. Baki dorman ialah wang klien yang masih dipegang tanpa sebarang pergerakan bagi tempoh yang lama. Kedua-duanya dipaparkan di Accounting > Client Ledger Balances.'],
             ];
         @endphp
         <div class="divide-y divide-gray-100">

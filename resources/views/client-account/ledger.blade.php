@@ -10,6 +10,7 @@
     $methods = \App\Models\ClientAccountTransaction::METHODS;
     $canAdd = auth()->user()->can('create-receipts');
     $canVoid = auth()->user()->can('delete-receipts');
+    $lockFor = fn ($t) => $t->bank_account_id ? ($lockDates[$t->bank_account_id] ?? null) : $maxLock;
 @endphp
 <div class="px-4 md:px-6 pt-4 md:pt-6 pb-6 w-full"
      x-data="{ modal: {{ $errors->any() && old('type') ? "'add'" : 'null' }}, type: @js(old('type', 'deposit')), voidTxn: {}, close() { this.modal = null } }"
@@ -68,6 +69,16 @@
                                     @if($t->receipt) · Receipt <a href="{{ route('receipt.show', $t->receipt->id) }}" class="text-blue-600 hover:underline">{{ $t->receipt->receipt_no }}</a>@endif
                                     · by {{ $t->createdBy->name ?? '-' }}
                                 </div>
+                                @unless($t->isVoid())
+                                    <div class="text-[10px] text-gray-500">
+                                        {{ $t->bankAccount->name ?? 'No bank account' }}
+                                        @if($t->cleared_date)
+                                            · <span class="text-emerald-700">On statement {{ $t->cleared_date->format('d/m/Y') }}</span>
+                                        @else
+                                            · <span class="text-amber-700">Not yet on statement</span>
+                                        @endif
+                                    </div>
+                                @endunless
                                 @if($t->isVoid())<div class="text-[10px] text-red-600 no-underline">Voided {{ $t->voided_at->format('d/m/Y') }}: {{ $t->void_reason }}</div>@endif
                             </td>
                             <td class="py-2 px-3 text-xs text-right">{{ $t->isCredit() ? number_format($t->amount, 2) : '' }}</td>
@@ -75,7 +86,11 @@
                             <td class="py-2 px-3 text-xs text-right font-medium">{{ number_format($t->running_balance, 2) }}</td>
                             @if($canVoid)
                                 <td class="py-2 px-3 text-center">
-                                    @unless($t->isVoid())
+                                    @php $locked = ($l = $lockFor($t)) && $t->txn_date->toDateString() <= $l; @endphp
+                                    @if(! $t->isVoid() && $locked)
+                                        <span class="material-icons text-gray-400 text-xs" title="Reconciled and signed off up to {{ \Carbon\Carbon::parse($l)->format('d/m/Y') }}: locked">lock</span>
+                                    @endif
+                                    @unless($t->isVoid() || $locked)
                                         <button type="button" title="Void entry" class="p-1 bg-red-50 hover:bg-red-100 border border-red-100" style="border-radius: 2px !important;"
                                                 @click="voidTxn = @js(['url' => route('client-account.void', [$case->id, $t->id]), 'label' => $t->txn_date->format('d/m/Y') . ' · ' . $t->typeLabel() . ' · RM ' . number_format($t->amount, 2)]); modal = 'void'">
                                             <span class="material-icons text-red-600 text-xs">block</span>
@@ -101,6 +116,21 @@
                     <h3 class="modal-title"><span class="material-icons">account_balance_wallet</span>New client account entry</h3>
                     <button type="button" class="modal-close" @click="close()" aria-label="Close"><span class="material-icons">close</span></button>
                 </div>
+                @if($banks->count() > 1)
+                    <div class="mb-3">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Client bank account *</label>
+                        <select name="bank_account_id" required class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Select...</option>
+                            @foreach($banks as $b)<option value="{{ $b->id }}" @selected((string) old('bank_account_id') === (string) $b->id)>{{ $b->label() }}</option>@endforeach
+                        </select>
+                    </div>
+                @elseif($banks->count() === 1)
+                    <input type="hidden" name="bank_account_id" value="{{ $banks->first()->id }}">
+                    <p class="text-[11px] text-gray-500 mb-3">Bank account: <span class="font-medium text-gray-700">{{ $banks->first()->label() }}</span></p>
+                @endif
+                @if($maxLock)
+                    <p class="text-[11px] text-amber-700 mb-3">Reconciled and signed off up to {{ \Carbon\Carbon::parse($maxLock)->format('d/m/Y') }}: entries cannot be dated on or before that day.</p>
+                @endif
                 <div class="grid grid-cols-2 gap-3 mb-3">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-1">Type *</label>

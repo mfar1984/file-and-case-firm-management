@@ -1,7 +1,7 @@
 @php
     use App\Helpers\PermissionHelper;
     $caseActive = request()->routeIs('case.index') || request()->routeIs('case.archive') || request()->routeIs('client.index') || request()->routeIs('partner.index');
-    $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index') || request()->routeIs('client-account.*');
+    $accountingActive = request()->routeIs('pre-quotation.index') || request()->routeIs('quotation.index') || request()->routeIs('tax-invoice.index') || request()->routeIs('receipt.index') || request()->routeIs('voucher.index') || request()->routeIs('bill.index') || request()->routeIs('client-account.*') || request()->routeIs('bank-accounts.*');
     $gLedgerActive = request()->routeIs('general-ledger.index') || request()->routeIs('detail-transaction.index') || request()->routeIs('journal-report.index') || request()->routeIs('balance-sheet.index') || request()->routeIs('profit-loss.index') || request()->routeIs('trial-balance.index');
     $settingsActive = request()->routeIs('settings.global') || request()->routeIs('settings.role') || request()->routeIs('settings.user') || request()->routeIs('settings.category') || request()->routeIs('settings.log') || request()->routeIs('settings.firms.*') || request()->routeIs('case-template.*') || request()->routeIs('settings.workflow.*');
 @endphp
@@ -131,10 +131,24 @@
             <span class="material-icons text-xs mr-3">description</span>
             <span class="text-xs">Bill</span>
         </a>
-        <a href="{{ route('client-account.index') }}" class="sidebar-submenu-item {{ request()->routeIs('client-account.*') ? 'active' : '' }}">
+        <a href="{{ route('client-account.index') }}" class="sidebar-submenu-item {{ request()->routeIs('client-account.index') || request()->routeIs('client-account.ledger') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">account_balance_wallet</span>
             <span class="text-xs">Client Account</span>
         </a>
+        <a href="{{ route('client-account.balances') }}" class="sidebar-submenu-item {{ request()->routeIs('client-account.balances') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">list_alt</span>
+            <span class="text-xs">Client Ledger Balances</span>
+        </a>
+        <a href="{{ route('client-account.reconciliations.index') }}" class="sidebar-submenu-item {{ request()->routeIs('client-account.reconciliations.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">fact_check</span>
+            <span class="text-xs">Reconciliation</span>
+        </a>
+        @if(PermissionHelper::hasPermission('reconcile-client-account'))
+        <a href="{{ route('bank-accounts.index') }}" class="sidebar-submenu-item {{ request()->routeIs('bank-accounts.*') ? 'active' : '' }}">
+            <span class="material-icons text-xs mr-3">account_balance</span>
+            <span class="text-xs">Bank Accounts</span>
+        </a>
+        @endif
     </div>
     @endif
 
