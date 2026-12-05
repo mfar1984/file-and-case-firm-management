@@ -251,9 +251,14 @@ function loadInvoiceData() {
     }
 }
 
+// Amounts may be formatted with thousands separators ("12,500.00").
+function toAmount(value) {
+    return parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
+}
+
 function calculateOutstanding() {
-    const totalAmount = parseFloat(document.getElementById('total_amount').value) || 0;
-    const amountPaid = parseFloat(document.querySelector('input[name="amount_paid"]').value) || 0;
+    const totalAmount = toAmount(document.getElementById('total_amount').value) || 0;
+    const amountPaid = toAmount(document.querySelector('input[name="amount_paid"]').value) || 0;
     const outstanding = Math.max(0, totalAmount - amountPaid);
     
     document.querySelector('input[name="outstanding_balance"]').value = outstanding.toFixed(2);

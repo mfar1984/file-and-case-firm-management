@@ -35,6 +35,7 @@ class PayeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'category' => 'required|string|max:100',
+            'status' => 'nullable|in:active,inactive,1,0',
         ]);
 
         if ($validator->fails()) {
@@ -50,7 +51,7 @@ class PayeeController extends Controller
             $user = auth()->user();
             $firmId = session('current_firm_id') ?? $user->firm_id;
 
-            $payee = Payee::create(array_merge($request->all(), [
+            $payee = Payee::create(array_merge($this->payeeData($validator->validated()), [
                 'firm_id' => $firmId
             ]));
             
@@ -76,6 +77,7 @@ class PayeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'category' => 'required|string|max:100',
+            'status' => 'nullable|in:active,inactive,1,0',
         ]);
 
         if ($validator->fails()) {
@@ -88,7 +90,7 @@ class PayeeController extends Controller
 
         try {
             $payee = Payee::findOrFail($id);
-            $payee->update($request->all());
+            $payee->update($this->payeeData($validator->validated()));
             
             return response()->json([
                 'success' => true,
@@ -139,5 +141,19 @@ class PayeeController extends Controller
                 'message' => 'Failed to update payee status: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Only validated fields are saved (never firm_id from the request). The
+     * form sends status as 1/0 (or active/inactive); the table stores is_active.
+     */
+    private function payeeData(array $data): array
+    {
+        if (array_key_exists('status', $data)) {
+            $data['is_active'] = ! in_array((string) $data['status'], ['inactive', '0'], true);
+            unset($data['status']);
+        }
+
+        return $data;
     }
 }

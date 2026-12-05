@@ -92,7 +92,7 @@ input[type='number'] {
                             $prefillPhone = $qFrom?->customer_phone ?? $fromParty?->phone ?? '';
                             $prefillAddress = $qFrom?->customer_address ?? '';
                         @endphp
-                        <input id="customer_name" name="customer_name" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" value="{{ $prefillName }}" readonly>
+                        <input id="customer_name" name="customer_name" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" value="{{ $prefillName }}" required>
                     </div>
                     
                     <div>
@@ -107,7 +107,7 @@ input[type='number'] {
                     
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Address</label>
-                        <textarea id="customer_address" name="customer_address" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" rows="3" readonly>{{ $prefillAddress }}</textarea>
+                        <textarea id="customer_address" name="customer_address" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" rows="3" required>{{ $prefillAddress }}</textarea>
                     </div>
                     
                     <div>
@@ -165,7 +165,8 @@ input[type='number'] {
                 amount(item) {
                     if (item.type === 'title') return 0;
                     let subtotal = item.qty * item.price;
-                    let afterDisc = subtotal - (item.disc || 0);
+                    // disc is a percentage (the input allows 0-100)
+                    let afterDisc = subtotal * (1 - (Number(item.disc) || 0) / 100);
                     return afterDisc; // Return amount before tax
                 },
                 itemTax(item) {
@@ -511,7 +512,9 @@ $__qCache = $quotationsForCache->map(function($q){
                 'qty' => (float) $i->qty,
                 'uom' => $i->uom,
                 'price' => (float) $i->unit_price,
-                'disc' => (float) ($i->discount_amount ?? $i->discount_percent ?? 0),
+                'disc' => (float) $i->discount_amount > 0 && (float) $i->qty * (float) $i->unit_price > 0
+                    ? round((float) $i->discount_amount / ((float) $i->qty * (float) $i->unit_price) * 100, 4)
+                    : (float) ($i->discount_percent ?? 0),
                 'tax' => (float) ($i->tax_percent ?? 0),
                 'tax_category_id' => $i->tax_category_id ?? null,
             ];
@@ -603,57 +606,13 @@ window.__prepareInvoiceItems = function(form){
                 });
             });
         } else {
-            console.log('No items data found, creating default item');
-            // Create a default item if none exist
-            const defaultItem = {
-                item_type: 'item',
-                title_text: '',
-                description: 'Legal Services',
-                qty: 1,
-                uom: 'lot',
-                unit_price: 1000,
-                discount_percent: 0,
-                tax_percent: 6,
-                tax_category_id: null,
-                amount: 1000
-            };
-            
-            Object.keys(defaultItem).forEach(k => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = `items[0][${k}]`;
-                input.value = defaultItem[k];
-                container.appendChild(input);
-            });
+            alert('Please add at least one item before saving the invoice.');
+            return false;
         }
-    }catch(e){ 
-        console.error('Error in __prepareInvoiceItems:', e); 
-        // Fallback: create at least one item
-        let container = document.getElementById('hidden-items-container');
-        if(!container){
-            container = document.createElement('div');
-            container.id = 'hidden-items-container';
-            form.appendChild(container);
-        }
-        container.innerHTML = '';
-        
-        const fallbackItem = {
-            description: 'Legal Services',
-            qty: 1,
-            uom: 'lot',
-            unit_price: 1000,
-            discount_percent: 0,
-            tax_percent: 6,
-            amount: 1000
-        };
-        
-        Object.keys(fallbackItem).forEach(k => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = `items[0][${k}]`;
-            input.value = fallbackItem[k];
-            container.appendChild(input);
-        });
+    }catch(e){
+        console.error('Error in __prepareInvoiceItems:', e);
+        alert('Could not read the invoice items. Please check them and try again.');
+        return false;
     }
     return true;
 }

@@ -259,4 +259,38 @@ class CaseFile extends Model
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
+
+    /** Disk that holds uploaded case documents (not web-accessible). */
+    public const DISK = 'case_files';
+
+    public static function storage(): \Illuminate\Contracts\Filesystem\Filesystem
+    {
+        return \Illuminate\Support\Facades\Storage::disk(self::DISK);
+    }
+
+    /**
+     * The disk that currently holds this file. Files uploaded before the move
+     * to private storage stay on the public disk until
+     * `php artisan case-files:make-private` has been run.
+     */
+    public function storageDisk(): ?\Illuminate\Contracts\Filesystem\Filesystem
+    {
+        if (empty($this->file_path)) {
+            return null;
+        }
+
+        foreach ([self::DISK, 'public'] as $name) {
+            $disk = \Illuminate\Support\Facades\Storage::disk($name);
+            if ($disk->exists($this->file_path)) {
+                return $disk;
+            }
+        }
+
+        return null;
+    }
+
+    public function deleteStoredFile(): void
+    {
+        $this->storageDisk()?->delete($this->file_path);
+    }
 }

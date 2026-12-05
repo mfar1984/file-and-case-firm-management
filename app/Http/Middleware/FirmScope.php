@@ -33,7 +33,7 @@ class FirmScope
             $currentFirm = null;
 
             // Super Administrator can switch firms via session
-            if ($user->hasRole('Super Administrator')) {
+            if ($user->isSuperAdmin()) {
                 if (session('current_firm_id')) {
                     $firmId = session('current_firm_id');
                     $currentFirm = \App\Models\Firm::find($firmId);

@@ -161,12 +161,7 @@ class ReceiptController extends Controller
             if ($validated['tax_invoice_id']) {
                 $invoice = TaxInvoice::find($validated['tax_invoice_id']);
                 if ($invoice) {
-                    // Update invoice status if fully paid
-                    if ($validated['outstanding_balance'] <= 0) {
-                        $invoice->update(['status' => 'paid']);
-                    } else {
-                        $invoice->update(['status' => 'partially_paid']);
-                    }
+                    $this->syncInvoicePaymentStatus($invoice, $receipt);
                 }
             }
 
@@ -311,11 +306,7 @@ class ReceiptController extends Controller
             if ($validated['tax_invoice_id']) {
                 $invoice = TaxInvoice::find($validated['tax_invoice_id']);
                 if ($invoice) {
-                    if ($validated['outstanding_balance'] <= 0) {
-                        $invoice->update(['status' => 'paid']);
-                    } else {
-                        $invoice->update(['status' => 'partially_paid']);
-                    }
+                    $this->syncInvoicePaymentStatus($invoice, $receipt);
                 }
             }
 
@@ -369,5 +360,20 @@ class ReceiptController extends Controller
                 'message' => 'Failed to delete receipt: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Work out what is still owed on the invoice from all of its receipts and
+     * set the invoice status from that, instead of trusting the outstanding
+     * balance posted by the form (which the edit page mis-parsed: "12,500.00"
+     * was read as 12, marking unpaid invoices as paid).
+     */
+    private function syncInvoicePaymentStatus(TaxInvoice $invoice, Receipt $receipt): void
+    {
+        $paid = (float) Receipt::where('tax_invoice_id', $invoice->id)->sum('amount_paid');
+        $outstanding = max(round((float) $invoice->total - $paid, 2), 0);
+
+        $receipt->update(['outstanding_balance' => $outstanding]);
+        $invoice->update(['status' => $outstanding <= 0 ? 'paid' : 'partially_paid']);
     }
 }

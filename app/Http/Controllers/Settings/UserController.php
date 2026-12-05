@@ -34,7 +34,7 @@ class UserController extends Controller
 
     public function create()
     {
-        $roles = Role::all();
+        $roles = $this->assignableRoles()->get();
 
         // Get all firms for Super Administrator, current firm for others
         if (auth()->user()->hasRole('Super Administrator')) {
@@ -58,8 +58,11 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:20',
             'department' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
-            'firm_id' => 'required|exists:firms,id',
+            'firm_id' => auth()->user()->isSuperAdmin() ? 'required|exists:firms,id' : 'nullable',
         ]);
+
+        // Only a Super Administrator may place a user in another firm.
+        $request->merge(['firm_id' => $this->targetFirmId($request)]);
 
         try {
             DB::beginTransaction();
@@ -79,8 +82,8 @@ class UserController extends Controller
             if ($request->has('roles')) {
                 // Set team/firm context for Spatie Permission
                 setPermissionsTeamId($user->firm_id);
-                
-                $roles = Role::whereIn('id', $request->roles)->get();
+
+                $roles = $this->assignableRoles($user->firm_id)->whereIn('id', $request->roles)->get();
                 $user->assignRole($roles);
             }
 
@@ -111,15 +114,15 @@ class UserController extends Controller
 
     public function show($id)
     {
-        $user = User::with('roles.permissions')->findOrFail($id);
+        $user = $this->findManageableUser($id)->load('roles.permissions');
         
         return view('settings.user-show', compact('user'));
     }
 
     public function edit($id)
     {
-        $user = User::with('roles')->findOrFail($id);
-        $roles = Role::all();
+        $user = $this->findManageableUser($id)->load('roles');
+        $roles = $this->assignableRoles($user->firm_id)->get();
 
         // Get all firms for Super Administrator, current firm for others
         if (auth()->user()->hasRole('Super Administrator')) {
@@ -133,7 +136,7 @@ class UserController extends Controller
 
     public function update(Request $request, $id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->findManageableUser($id);
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -145,8 +148,10 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:20',
             'department' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
-            'firm_id' => 'required|exists:firms,id',
+            'firm_id' => auth()->user()->isSuperAdmin() ? 'required|exists:firms,id' : 'nullable',
         ]);
+
+        $request->merge(['firm_id' => $this->targetFirmId($request)]);
 
         try {
             DB::beginTransaction();
@@ -179,8 +184,8 @@ class UserController extends Controller
             if ($request->has('roles')) {
                 // Set team/firm context for Spatie Permission
                 setPermissionsTeamId($user->firm_id);
-                
-                $roles = Role::whereIn('id', $request->roles)->get();
+
+                $roles = $this->assignableRoles($user->firm_id)->whereIn('id', $request->roles)->get();
                 $user->syncRoles($roles);
             } else {
                 setPermissionsTeamId($user->firm_id);
@@ -214,7 +219,12 @@ class UserController extends Controller
 
     public function destroy($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->findManageableUser($id);
+
+        if ($user->is(auth()->user())) {
+            return redirect()->route('settings.user')
+                ->with('error', 'You cannot delete your own account.');
+        }
 
         // Prevent deletion of admin user
         if ($user->hasRole('Administrator')) {
@@ -257,7 +267,8 @@ class UserController extends Controller
 
     public function resetPassword($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->findManageableUser($id);
+        $emailed = false;
         
         try {
             // Generate new password
@@ -288,6 +299,7 @@ class UserController extends Controller
                                 ->subject('Password Reset - ' . $firmName);
                     });
                     
+                    $emailed = true;
                     $message = 'Password reset successfully. New password has been sent to user\'s email.';
                 } catch (\Exception $e) {
                     \Log::error('Failed to send password reset email: ' . $e->getMessage());
@@ -308,11 +320,12 @@ class UserController extends Controller
                 ])
                 ->log("Password reset for user {$user->username}");
 
-            return response()->json([
+            // The password is only returned when it could not be emailed.
+            return response()->json(array_filter([
                 'success' => true,
                 'message' => $message,
-                'new_password' => $newPassword
-            ]);
+                'new_password' => $emailed ? null : $newPassword,
+            ], fn ($v) => $v !== null));
 
         } catch (\Exception $e) {
             return response()->json([
@@ -324,7 +337,7 @@ class UserController extends Controller
 
     public function verifyEmail($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->findManageableUser($id);
         
         try {
             $user->update([
@@ -353,5 +366,61 @@ class UserController extends Controller
                 'message' => 'Failed to verify email: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /** The firm of the signed-in user (or the firm a Super Administrator switched to). */
+    private function actorFirmId(): ?int
+    {
+        return session('current_firm_id') ?? auth()->user()->firm_id;
+    }
+
+    /**
+     * Users outside the actor's firm, and Super Administrators, can only be
+     * managed by a Super Administrator.
+     */
+    private function findManageableUser($id): User
+    {
+        $actor = auth()->user();
+
+        if ($actor->isSuperAdmin()) {
+            return User::findOrFail($id);
+        }
+
+        $user = User::where('firm_id', $this->actorFirmId())->findOrFail($id);
+
+        if ($user->isSuperAdmin()) {
+            abort(403, 'Only a Super Administrator can manage this user.');
+        }
+
+        return $user;
+    }
+
+    private function targetFirmId(Request $request): ?int
+    {
+        return auth()->user()->isSuperAdmin()
+            ? (int) $request->input('firm_id')
+            : $this->actorFirmId();
+    }
+
+    /**
+     * Roles that may be given to a user of the given firm: global roles and
+     * that firm's own roles. Super Administrator is never assignable here
+     * except by a Super Administrator.
+     */
+    private function assignableRoles(?int $firmId = null)
+    {
+        $actor = auth()->user();
+        $query = Role::query()->orderBy('name');
+
+        if (! $actor->isSuperAdmin()) {
+            $firmId = $this->actorFirmId();
+            $query->where('name', '!=', User::SUPER_ADMIN_ROLE);
+        }
+
+        if ($firmId !== null) {
+            $query->where(fn ($q) => $q->whereNull('firm_id')->orWhere('firm_id', $firmId));
+        }
+
+        return $query;
     }
 }

@@ -9,8 +9,11 @@ use Illuminate\Support\Facades\Log;
 
 class WebhookController extends Controller
 {
-    private $webhookSecret = '481b6f7eb9d94e5facf63df6860a600b';
-    private $apiKey = 'UINsXMQBMJemd36Z2AUaQ4e65nWw7i9V';
+    // Shared secret for the inbound weather webhook (WEATHER_WEBHOOK_SECRET in .env).
+    private function webhookSecret(): string
+    {
+        return (string) config('services.weather_webhook.secret');
+    }
 
     public function weather(Request $request): JsonResponse
     {
@@ -18,7 +21,10 @@ class WebhookController extends Controller
             // Validate webhook secret
             $providedSecret = $request->header('X-Webhook-Secret') ?? $request->input('secret');
             
-            if ($providedSecret !== $this->webhookSecret) {
+            $secret = $this->webhookSecret();
+
+            // An unset secret rejects everything rather than accepting an empty one.
+            if ($secret === '' || ! is_string($providedSecret) || ! hash_equals($secret, $providedSecret)) {
                 Log::warning('Webhook: Invalid secret provided', [
                     'ip' => $request->ip(),
                     'user_agent' => $request->userAgent(),
@@ -191,21 +197,6 @@ class WebhookController extends Controller
         ]);
     }
 
-    public function test(Request $request): JsonResponse
-    {
-        // Test endpoint to verify webhook is working
-        return response()->json([
-            'success' => true,
-            'message' => 'Webhook endpoint is active',
-            'timestamp' => now()->toISOString(),
-            'webhook_url' => url('/webhook/weather'),
-            'method' => 'POST',
-            'headers' => [
-                'Content-Type: application/json',
-                'X-Webhook-Secret: ' . $this->webhookSecret
-            ]
-        ]);
-    }
 
     public function getCachedWeather(): JsonResponse
     {

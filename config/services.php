@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+
+    'weather_webhook' => [
+        'secret' => env('WEATHER_WEBHOOK_SECRET'),
+    ],
+
 ];

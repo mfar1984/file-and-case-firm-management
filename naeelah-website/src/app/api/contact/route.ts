@@ -14,6 +14,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(String(email))) {
+      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+    }
+
+    // Verify the reCAPTCHA v3 token with Google. Without this check the
+    // endpoint can be used by bots to send mail from the firm's domain.
+    const recaptchaSecret = process.env.RECAPTCHA_SECRET;
+    if (!recaptchaSecret) {
+      console.error('Contact form: RECAPTCHA_SECRET is not set');
+      return NextResponse.json({ error: 'Spam protection is not configured' }, { status: 500 });
+    }
+    const verify = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret: recaptchaSecret, response: String(recaptchaToken || '') }),
+    }).then((r) => r.json()).catch(() => null);
+    if (!verify?.success || verify.action !== 'contact_form' || (verify.score ?? 0) < 0.5) {
+      return NextResponse.json({ error: 'reCAPTCHA verification failed' }, { status: 400 });
+    }
+
+    // Escape user input before it goes into the HTML emails.
+    const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string
+    ));
+    const safe = { name: esc(name), email: esc(email), department: esc(department), subject: esc(subject), message: esc(message) };
+
     // Email mapping based on department
     const emailMap: { [key: string]: string } = {
       general: 'general@naaelahsaleh.co',
@@ -24,13 +50,20 @@ export async function POST(request: NextRequest) {
     const targetEmail = emailMap[department] || 'general@naaelahsaleh.co';
 
     // Create transporter
+    // SMTP credentials come from the environment (.env.local / hosting
+    // settings), never from the repository.
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      console.error('Contact form: SMTP_USER / SMTP_PASS are not set');
+      return NextResponse.json({ error: 'Email is not configured' }, { status: 500 });
+    }
+
     const transporter = nodemailer.createTransport({
-      host: 'mail.naaelahsaleh.co',
-      port: 465,
+      host: process.env.SMTP_HOST || 'mail.naaelahsaleh.co',
+      port: parseInt(process.env.SMTP_PORT || '465', 10),
       secure: true, // SSL/TLS
       auth: {
-        user: 'general@naaelahsaleh.co',
-        pass: 'Nsc@2018',
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
       },
     });
 
@@ -228,13 +261,13 @@ export async function POST(request: NextRequest) {
 
               <div class="field-group">
                 <div class="field-label">Contact Name</div>
-                <div class="field-value">${name}</div>
+                <div class="field-value">${safe.name}</div>
               </div>
 
               <div class="field-group">
                 <div class="field-label">Email Address</div>
                 <div class="field-value">
-                  <a href="mailto:${email}" style="color: #47b2e4; text-decoration: none; font-weight: 600;">${email}</a>
+                  <a href="mailto:${safe.email}" style="color: #47b2e4; text-decoration: none; font-weight: 600;">${safe.email}</a>
                 </div>
               </div>
 
@@ -242,19 +275,19 @@ export async function POST(request: NextRequest) {
                 <div class="field-label">Department</div>
                 <div class="field-value">
                   <span style="background: #47b2e4; color: white; padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 600;">
-                    ${department.toUpperCase()}
+                    ${safe.department.toUpperCase()}
                   </span>
                 </div>
               </div>
 
               <div class="field-group">
                 <div class="field-label">Subject</div>
-                <div class="field-value" style="font-weight: 600; color: #2c3e50;">${subject}</div>
+                <div class="field-value" style="font-weight: 600; color: #2c3e50;">${safe.subject}</div>
               </div>
 
               <div class="field-group">
                 <div class="field-label">Message</div>
-                <div class="field-value message-box">${message.replace(/\n/g, '<br>')}</div>
+                <div class="field-value message-box">${safe.message.replace(/\n/g, '<br>')}</div>
               </div>
 
               <div class="divider"></div>
@@ -263,8 +296,8 @@ export async function POST(request: NextRequest) {
                 <strong>📌 Quick Action:</strong> Click the button below to reply directly to this inquiry.
               </p>
 
-              <a href="mailto:${email}?subject=Re: ${subject}" class="action-button">
-                ✉️ Reply to ${name}
+              <a href="mailto:${safe.email}?subject=Re: ${safe.subject}" class="action-button">
+                ✉️ Reply to ${safe.name}
               </a>
             </div>
 
@@ -550,7 +583,7 @@ export async function POST(request: NextRequest) {
 
             <!-- Content -->
             <div class="content">
-              <div class="greeting">Dear ${name},</div>
+              <div class="greeting">Dear ${safe.name},</div>
               
               <div class="intro-text">
                 Thank you for contacting <strong style="color: #47b2e4;">Naaelah Saleh & Co</strong>. 
@@ -575,19 +608,19 @@ export async function POST(request: NextRequest) {
                   <div class="summary-label">Department:</div>
                   <div class="summary-value">
                     <span style="background: #47b2e4; color: white; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 600;">
-                      ${department.toUpperCase()}
+                      ${safe.department.toUpperCase()}
                     </span>
                   </div>
                 </div>
                 
                 <div class="summary-item">
                   <div class="summary-label">Subject:</div>
-                  <div class="summary-value" style="font-weight: 600;">${subject}</div>
+                  <div class="summary-value" style="font-weight: 600;">${safe.subject}</div>
                 </div>
                 
                 <div class="summary-item">
                   <div class="summary-label">Your Email:</div>
-                  <div class="summary-value">${email}</div>
+                  <div class="summary-value">${safe.email}</div>
                 </div>
               </div>
 

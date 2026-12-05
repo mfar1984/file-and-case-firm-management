@@ -58,7 +58,7 @@ class RoleController extends Controller
 
     public function show($id)
     {
-        $role = Role::with('permissions')->findOrFail($id);
+        $role = $this->findRole($id)->load('permissions');
         $roleUserCount = User::role($role->name)->count();
         $users = User::role($role->name)->take(10)->get();
 
@@ -83,6 +83,10 @@ class RoleController extends Controller
             'firm_id' => $user->hasRole('Super Administrator') ? 'required|exists:firms,id' : 'nullable'
         ]);
 
+        if (! $user->isSuperAdmin() && $this->isReservedName($request->name)) {
+            return back()->withInput()->withErrors(['name' => 'This role name is reserved.']);
+        }
+
         // Determine firm ID
         $firmId = null;
         if ($user->hasRole('Super Administrator')) {
@@ -92,7 +96,7 @@ class RoleController extends Controller
         }
 
         // Check for unique role name within firm context
-        $existingRole = Role::where('name', $request->name)
+        $existingRole= Role::where('name', $request->name)
             ->where('firm_id', $firmId)
             ->first();
 
@@ -115,8 +119,7 @@ class RoleController extends Controller
             ]);
 
             if ($request->has('permissions')) {
-                $permissions = Permission::whereIn('id', $request->permissions)->get();
-                $role->syncPermissions($permissions);
+                $role->syncPermissions($this->grantablePermissions($request->permissions));
             }
 
             // Log role creation
@@ -145,7 +148,7 @@ class RoleController extends Controller
 
     public function edit($id)
     {
-        $role = Role::with('permissions')->findOrFail($id);
+        $role = $this->findRole($id, true)->load('permissions');
         $permissions = Permission::all();
 
         // Get all firms for Super Administrator, current firm for others
@@ -162,7 +165,7 @@ class RoleController extends Controller
 
     public function update(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $role = $this->findRole($id, true);
         $user = auth()->user();
 
         $request->validate([
@@ -170,12 +173,17 @@ class RoleController extends Controller
             'description' => 'nullable|string|max:500',
             'permissions' => 'array',
             'permissions.*' => 'exists:permissions,id',
-            'firm_id' => $user->hasRole('Super Administrator') ? 'required|exists:firms,id' : 'nullable'
+            'firm_id' => $user->hasRole('Super Administrator') && $role->firm_id !== null ? 'required|exists:firms,id' : 'nullable'
         ]);
 
-        // Determine firm ID
-        $firmId = null;
-        if ($user->hasRole('Super Administrator')) {
+        if (! $user->isSuperAdmin() && $this->isReservedName($request->name)) {
+            return back()->withInput()->withErrors(['name' => 'This role name is reserved.']);
+        }
+
+        // Determine firm ID. Global roles (no firm) stay global.
+        if ($role->firm_id === null) {
+            $firmId = null;
+        } elseif ($user->hasRole('Super Administrator')) {
             $firmId = $request->firm_id;
         } else {
             $firmId = session('current_firm_id') ?? $user->firm_id;
@@ -206,8 +214,7 @@ class RoleController extends Controller
             ]);
 
             if ($request->has('permissions')) {
-                $permissions = Permission::whereIn('id', $request->permissions)->get();
-                $role->syncPermissions($permissions);
+                $role->syncPermissions($this->grantablePermissions($request->permissions));
             } else {
                 $role->syncPermissions([]);
             }
@@ -238,7 +245,7 @@ class RoleController extends Controller
 
     public function destroy($id)
     {
-        $role = Role::findOrFail($id);
+        $role = $this->findRole($id, true);
         $user = auth()->user();
 
         // Check if user has permission to delete this role
@@ -294,4 +301,47 @@ class RoleController extends Controller
         
         return response()->json($users);
     }
-} 
+
+    /**
+     * Load a role the current user may view ($write = false) or change.
+     * Non Super Administrators may view global roles and their own firm's
+     * roles, and change only their own firm's roles (never Super Administrator).
+     */
+    private function findRole($id, bool $write = false): Role
+    {
+        $role = Role::findOrFail($id);
+        $user = auth()->user();
+
+        if ($user->isSuperAdmin()) {
+            return $role;
+        }
+
+        $firmId = session('current_firm_id') ?? $user->firm_id;
+        $ownFirm = $role->firm_id !== null && (int) $role->firm_id === (int) $firmId;
+        $allowed = $write
+            ? $ownFirm && ! $this->isReservedName($role->name)
+            : $ownFirm || $role->firm_id === null;
+
+        abort_unless($allowed, 403, 'You cannot '.($write ? 'change' : 'view').' this role.');
+
+        return $role;
+    }
+
+    private function isReservedName(?string $name): bool
+    {
+        return strcasecmp(trim((string) $name), User::SUPER_ADMIN_ROLE) === 0;
+    }
+
+    /** Permissions the current user may grant: all for a Super Administrator, otherwise only their own. */
+    private function grantablePermissions(array $ids)
+    {
+        $query = Permission::whereIn('id', $ids);
+        $user = auth()->user();
+
+        if (! $user->isSuperAdmin()) {
+            $query->whereIn('name', $user->getAllPermissions()->pluck('name'));
+        }
+
+        return $query->get();
+    }
+}

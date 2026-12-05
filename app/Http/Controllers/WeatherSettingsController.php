@@ -25,6 +25,13 @@ class WeatherSettingsController extends Controller
         $firmId = session('current_firm_id') ?? $user->firm_id;
 
         $settings = WeatherSetting::where('firm_id', $firmId)->where('is_active', true)->first();
+
+        // The header widget calls this for every user; only settings managers
+        // may see the provider API key.
+        if ($settings && ! $user->can('manage-weather-settings')) {
+            $settings->makeHidden('api_key');
+        }
+
         return response()->json($settings);
     }
 

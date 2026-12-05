@@ -113,7 +113,7 @@ class TaxInvoiceController extends Controller
                     'qty' => (float) $i->qty,
                     'uom' => $i->uom,
                     'price' => (float) $i->unit_price,
-                    'disc' => (float) ($i->discount_amount ?? $i->discount_percent ?? 0),
+                    'disc' => self::discountPercent($i),
                     'tax' => (float) ($i->tax_percent ?? 0),
                     'tax_category_id' => $i->tax_category_id ?? null,
                 ];
@@ -181,10 +181,11 @@ class TaxInvoiceController extends Controller
             $invoiceNo = 'INV-' . str_pad((string)$nextId, 5, '0', STR_PAD_LEFT);
 
             // Calculate totals
-            $subtotal = collect($validated['items'])->sum('amount');
-            $discountTotal = 0; // Can be refined later
-            $taxTotal = 0; // Can be refined later
-            $total = $subtotal; // Simple for now
+            // Totals are calculated here from qty / price / discount % / tax %,
+            // not taken from the amounts posted by the browser.
+            $validated['items'] = $this->withLineAmounts($validated['items']);
+            ['subtotal' => $subtotal, 'discount' => $discountTotal, 'tax' => $taxTotal, 'total' => $total]
+                = $this->totals($validated['items']);
 
             // Get case_id and customer details from quotation if not provided
             $caseId = $validated['case_id'] ?? null;
@@ -472,10 +473,11 @@ class TaxInvoiceController extends Controller
             DB::beginTransaction();
 
             // Calculate totals
-            $subtotal = collect($validated['items'])->sum('amount');
-            $discountTotal = 0; // Can be refined later
-            $taxTotal = 0; // Can be refined later
-            $total = $subtotal; // Simple for now
+            // Totals are calculated here from qty / price / discount % / tax %,
+            // not taken from the amounts posted by the browser.
+            $validated['items'] = $this->withLineAmounts($validated['items']);
+            ['subtotal' => $subtotal, 'discount' => $discountTotal, 'tax' => $taxTotal, 'total' => $total]
+                = $this->totals($validated['items']);
 
             // Get current firm context
             $user = auth()->user();
@@ -692,5 +694,76 @@ class TaxInvoiceController extends Controller
         }
         
         return response()->json(['success' => false, 'message' => 'Invoice cannot be cancelled'], 400);
+    }
+
+    /** Quotation items keep the discount in RM (discount_amount); invoice items use a percent. */
+    private static function discountPercent($quotationItem): float
+    {
+        $gross = (float) $quotationItem->qty * (float) $quotationItem->unit_price;
+
+        if ((float) ($quotationItem->discount_amount ?? 0) > 0) {
+            return $gross > 0 ? round((float) $quotationItem->discount_amount / $gross * 100, 4) : 0.0;
+        }
+
+        return (float) ($quotationItem->discount_percent ?? 0);
+    }
+
+    /** Set each line's amount (after discount, including tax) from its own figures. */
+    private function withLineAmounts(array $items): array
+    {
+        return array_map(function ($item) {
+            if (($item['item_type'] ?? 'item') === 'title') {
+                $item['amount'] = 0;
+
+                return $item;
+            }
+
+            $line = $this->lineFigures($item);
+            $item['amount'] = round($line['net'] + $line['tax'], 2);
+
+            return $item;
+        }, $items);
+    }
+
+    /** @return array{gross: float, discount: float, net: float, tax: float} */
+    private function lineFigures(array $item): array
+    {
+        $gross = (float) ($item['qty'] ?? 0) * (float) ($item['unit_price'] ?? 0);
+        $discount = $gross * (float) ($item['discount_percent'] ?? 0) / 100;
+        $net = $gross - $discount;
+
+        return [
+            'gross' => $gross,
+            'discount' => $discount,
+            'net' => $net,
+            'tax' => $net * (float) ($item['tax_percent'] ?? 0) / 100,
+        ];
+    }
+
+    /**
+     * Same basis as quotations: subtotal is after discount, total = subtotal + tax.
+     *
+     * @return array{subtotal: float, discount: float, tax: float, total: float}
+     */
+    private function totals(array $items): array
+    {
+        $subtotal = $discount = $tax = 0.0;
+
+        foreach ($items as $item) {
+            if (($item['item_type'] ?? 'item') === 'title') {
+                continue;
+            }
+            $line = $this->lineFigures($item);
+            $subtotal += $line['net'];
+            $discount += $line['discount'];
+            $tax += $line['tax'];
+        }
+
+        return [
+            'subtotal' => round($subtotal, 2),
+            'discount' => round($discount, 2),
+            'tax' => round($tax, 2),
+            'total' => round($subtotal + $tax, 2),
+        ];
     }
 }

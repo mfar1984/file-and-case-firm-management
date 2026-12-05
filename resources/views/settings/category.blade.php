@@ -645,7 +645,7 @@
         });
 
         this.showPayeeModal = false;
-        this.payeeForm = { name: '', category: '', address: '', contact_person: '', phone: '', email: '', status: 'active' };
+        this.payeeForm = { name: '', category: '', address: '', contact_person: '', phone: '', email: '', status: '1' };
     },
 
     submitEditPayeeForm() {
@@ -658,9 +658,12 @@
         formData.append('email', this.editPayeeForm.email);
         formData.append('status', this.editPayeeForm.status);
         formData.append('_token', '{{ csrf_token() }}');
+        // PHP does not parse multipart bodies on PUT, so send POST + _method.
+        formData.append('_method', 'PUT');
 
         fetch('{{ route("payee.update", ["id" => ":id"]) }}'.replace(':id', this.editPayeeForm.id), {
-            method: 'PUT',
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())

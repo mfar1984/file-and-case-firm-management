@@ -339,6 +339,15 @@ class CaseController extends Controller
 
     public function store(Request $request)
     {
+        // documents[i] is the uploaded file while documents[i][type] etc. are
+        // text inputs, so the files are validated on their own.
+        \Illuminate\Support\Facades\Validator::make(
+            ['documents' => $request->file('documents', [])],
+            ['documents.*' => 'file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240'],
+            [],
+            ['documents.*' => 'document']
+        )->validate();
+
         $user = auth()->user();
         $sessionFirmId = session('current_firm_id');
         $userFirmId = $user->firm_id;
@@ -409,7 +418,12 @@ class CaseController extends Controller
 
             // Generate case number with new format: YEAR-SECTIONCODE-RUNNINGNUMBER-CLIENTABBR
             // Example: 2025-CA-1-MFBAR
-            $caseNumber = $request->case_ref; // Use provided case_ref if exists
+            // Use a provided case_ref only if it is a real number (older forms
+            // posted the "Auto-Generated: ..." placeholder text).
+            $caseNumber = trim((string) $request->case_ref);
+            if ($caseNumber === '' || str_starts_with($caseNumber, 'Auto-Generated')) {
+                $caseNumber = null;
+            }
 
             if (!$caseNumber) {
                 // Get first plaintiff/applicant name for abbreviation
@@ -600,11 +614,9 @@ class CaseController extends Controller
             if ($request->hasFile('documents')) {
                 foreach ($request->file('documents') as $index => $document) {
                     if ($document && $document->isValid()) {
-                        // Generate unique filename
-                        $filename = time() . '_' . $index . '_' . $document->getClientOriginalName();
-                        
-                        // Store file in storage/app/public/documents
-                        $path = $document->storeAs('documents', $filename, 'public');
+                        // Random file name on the private disk; the original
+                        // name is kept in file_name for downloads.
+                        $path = $document->store('documents', \App\Models\CaseFile::DISK);
                         
                         // Create document record with firm context
                         \App\Models\CaseFile::create([
@@ -688,7 +700,7 @@ class CaseController extends Controller
 
                     // Create CaseFile record
                     $path = $relativeOut;
-                    $size = Storage::disk('public')->size($path);
+                    $size = \App\Models\CaseFile::storage()->size($path);
                     \App\Models\CaseFile::create([
                         'case_ref' => $case->case_number,
                         'file_name' => $fileName,
@@ -1150,9 +1162,7 @@ class CaseController extends Controller
             if ($case->files) {
                 foreach ($case->files as $file) {
                     // Remove file from storage if exists
-                    if (!empty($file->file_path) && Storage::disk('public')->exists($file->file_path)) {
-                        Storage::disk('public')->delete($file->file_path);
-                    }
+                    $file->deleteStoredFile();
                     $file->delete();
                 }
             }
@@ -1355,9 +1365,7 @@ class CaseController extends Controller
 
             foreach ($existingWtaFiles as $wtaFile) {
                 // Delete physical file
-                if (Storage::disk('public')->exists($wtaFile->file_path)) {
-                    Storage::disk('public')->delete($wtaFile->file_path);
-                }
+                $wtaFile->deleteStoredFile();
                 // Delete database record
                 $wtaFile->delete();
             }
@@ -1421,7 +1429,7 @@ class CaseController extends Controller
 
                             // Create CaseFile record
                             $path = $relativeOut;
-                            $size = Storage::disk('public')->size($path);
+                            $size = \App\Models\CaseFile::storage()->size($path);
                             \App\Models\CaseFile::create([
                                 'case_ref' => $case->case_number,
                                 'file_name' => $fileName,

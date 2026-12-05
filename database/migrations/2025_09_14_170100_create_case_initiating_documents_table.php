@@ -11,14 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('section_custom_fields', function (Blueprint $table) {
+        if (Schema::hasTable('case_initiating_documents')) {
+            return;
+        }
+
+        Schema::create('case_initiating_documents', function (Blueprint $table) {
             $table->id();
             $table->foreignId('section_type_id')->constrained('section_types')->onDelete('cascade');
-            $table->string('field_name', 255); // Label for the field
-            $table->enum('field_type', ['text', 'number', 'dropdown', 'checkbox', 'date', 'time', 'datetime'])->default('text');
-            $table->string('placeholder', 255)->nullable();
-            $table->json('field_options')->nullable(); // For dropdown options, checkbox options
-            $table->boolean('is_required')->default(false);
+            $table->string('document_name', 255);
+            $table->string('document_code', 100)->nullable(); // for backward compatibility
             $table->integer('sort_order')->default(0);
             $table->enum('status', ['active', 'inactive'])->default('active');
             $table->foreignId('firm_id')->constrained('firms')->onDelete('cascade');
@@ -27,7 +28,7 @@ return new class extends Migration
             // Indexes
             $table->index(['section_type_id', 'status']);
             $table->index(['firm_id', 'status']);
-            $table->index(['field_type', 'status']);
+            $table->unique(['document_code', 'section_type_id', 'firm_id'], 'unique_document_per_section_firm');
         });
     }
 
@@ -36,6 +37,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('section_custom_fields');
+        Schema::dropIfExists('case_initiating_documents');
     }
 };

@@ -11,6 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // fresh-install guard: create migration already has the final structure
+        if (Schema::hasColumn('partners', 'firm_name')) {
+            return;
+        }
+
         Schema::table('partners', function (Blueprint $table) {
             // Drop old columns that don't match the new structure
             $table->dropColumn(['name', 'phone', 'active_cases']);

@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Uploaded case documents and generated PDFs. Not web-accessible:
+        // files are only served through FileManagementController, which
+        // checks login, permission and firm.
+        'case_files' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

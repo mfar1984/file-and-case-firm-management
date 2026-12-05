@@ -837,7 +837,7 @@
                 toast.style.minHeight = '32px';
                 toast.style.display = 'flex';
                 toast.style.alignItems = 'center';
-                toast.textContent = '{{ session('success') }}';
+                toast.textContent = @json(session('success'));
 
                 document.body.appendChild(toast);
 
@@ -865,7 +865,7 @@
                 toast.style.minHeight = '32px';
                 toast.style.display = 'flex';
                 toast.style.alignItems = 'center';
-                toast.textContent = '{{ session('error') }}';
+                toast.textContent = @json(session('error'));
 
                 document.body.appendChild(toast);
 
@@ -878,6 +878,46 @@
                         }
                     }, 300);
                 }, 5000);
+            });
+        </script>
+        @endif
+
+        {{-- Validation errors: many forms do not render $errors themselves, so a
+             failed submit used to return to the form with no visible reason. --}}
+        @if($errors->any())
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const messages = @json($errors->all());
+                const box = document.createElement('div');
+                box.setAttribute('role', 'alert');
+                box.className = 'fixed top-4 right-4 max-w-sm bg-red-100 border border-red-400 text-red-700 px-3 py-2 rounded text-xs z-50 shadow';
+                box.style.fontSize = '11px';
+                box.style.lineHeight = '1.4';
+
+                const title = document.createElement('div');
+                title.className = 'font-semibold mb-1';
+                title.textContent = 'Please fix the following:';
+                box.appendChild(title);
+
+                const list = document.createElement('ul');
+                list.className = 'list-disc pl-4';
+                messages.forEach(function(message) {
+                    const item = document.createElement('li');
+                    item.textContent = message;
+                    list.appendChild(item);
+                });
+                box.appendChild(list);
+
+                const close = document.createElement('button');
+                close.type = 'button';
+                close.className = 'absolute top-1 right-2 text-red-700';
+                close.setAttribute('aria-label', 'Close');
+                close.textContent = '×';
+                close.addEventListener('click', function() { box.remove(); });
+                box.style.paddingRight = '1.5rem';
+                box.appendChild(close);
+
+                document.body.appendChild(box);
             });
         </script>
         @endif

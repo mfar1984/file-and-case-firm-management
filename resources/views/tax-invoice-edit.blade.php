@@ -42,7 +42,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('tax-invoice.update', $taxInvoice->id) }}" class="p-6">
+        <form id="taxInvoiceEditForm" method="POST" action="{{ route('tax-invoice.update', $taxInvoice->id) }}" class="p-6">
             @csrf
             @method('PUT')
             
@@ -131,7 +131,8 @@
                 amount(item) {
                     if (item.type === 'title') return 0;
                     let subtotal = item.qty * item.price;
-                    let afterDisc = subtotal - (item.disc || 0);
+                    // disc is a percentage (the input allows 0-100)
+                    let afterDisc = subtotal * (1 - (Number(item.disc) || 0) / 100);
                     return afterDisc; // Return amount before tax
                 },
                 itemTax(item) {
@@ -487,7 +488,8 @@ window.__prepareInvoiceItems = function() {
 
 // Add form submit handler
 document.addEventListener('DOMContentLoaded', function() {
-    const form = document.querySelector('form[method="POST"]');
+    // By id: the layout's logout form also matches form[method="POST"].
+    const form = document.getElementById('taxInvoiceEditForm');
     if (form) {
         form.addEventListener('submit', function(e) {
             if (!window.__prepareInvoiceItems()) {

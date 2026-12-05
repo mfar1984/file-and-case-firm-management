@@ -63,21 +63,23 @@ class SectionTypeSeeder extends Seeder
             }
         }
 
-        // Also create global section types (firm_id = null) for system defaults
+        // Also create global section types (firm_id = null) for system defaults.
+        // HasFirmScope would filter the lookup by firm and replace a null firm_id
+        // with firm 1 on create, so bypass the scope and model events here.
         foreach ($sectionTypes as $sectionType) {
-            // Check if already exists to avoid duplicate
-            $exists = SectionType::where('code', $sectionType['code'])
+            $exists = SectionType::withoutGlobalScopes()
+                ->where('code', $sectionType['code'])
                 ->whereNull('firm_id')
                 ->exists();
 
             if (!$exists) {
-                SectionType::create([
+                SectionType::withoutEvents(fn () => SectionType::create([
                     'code' => $sectionType['code'],
                     'firm_id' => null,
                     'name' => $sectionType['name'],
                     'description' => $sectionType['description'],
                     'status' => $sectionType['status'],
-                ]);
+                ]));
             }
         }
     }

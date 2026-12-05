@@ -248,7 +248,9 @@ function resetPassword(userId) {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                alert(`Password reset successfully!\n\nNew Password: ${data.new_password}\n\nPlease inform the user of their new password.`);
+                alert(data.new_password
+                    ? `Password reset successfully!\n\nNew Password: ${data.new_password}\n\nPlease inform the user of their new password.`
+                    : data.message);
                 // Refresh page to show updated status
                 location.reload();
             } else {

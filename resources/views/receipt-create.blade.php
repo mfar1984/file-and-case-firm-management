@@ -227,11 +227,11 @@ function loadInvoiceData() {
         document.getElementById('total_amount').value = option.dataset.total;
         
         // Get previous payments from data attributes
-        const previousPayments = parseFloat(option.dataset.previousPayments) || 0;
+        const previousPayments = toAmount(option.dataset.previousPayments) || 0;
         document.getElementById('previous_payments').value = previousPayments.toFixed(2);
         
         // Set max amount for new payment
-        const maxAmount = parseFloat(option.dataset.outstandingBalance) || 0;
+        const maxAmount = toAmount(option.dataset.outstandingBalance) || 0;
         document.querySelector('input[name="amount_paid"]').max = maxAmount;
         
         calculateOutstanding();
@@ -240,10 +240,15 @@ function loadInvoiceData() {
     }
 }
 
+// Amounts may be formatted with thousands separators ("12,500.00").
+function toAmount(value) {
+    return parseFloat(String(value ?? '').replace(/,/g, '')) || 0;
+}
+
 function calculateOutstanding() {
-    const totalAmount = parseFloat(document.getElementById('total_amount').value) || 0;
-    const previousPayments = parseFloat(document.getElementById('previous_payments').value) || 0;
-    const newAmountPaid = parseFloat(document.querySelector('input[name="amount_paid"]').value) || 0;
+    const totalAmount = toAmount(document.getElementById('total_amount').value) || 0;
+    const previousPayments = toAmount(document.getElementById('previous_payments').value) || 0;
+    const newAmountPaid = toAmount(document.querySelector('input[name="amount_paid"]').value) || 0;
     
     // Calculate outstanding after new payment
     const outstanding = Math.max(0, totalAmount - previousPayments - newAmountPaid);

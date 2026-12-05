@@ -12,11 +12,15 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('system_settings', function (Blueprint $table) {
-            // Remove default_currency column
-            $table->dropColumn('default_currency');
-            
-            // Add time_format column
-            $table->string('time_format', 20)->default('h:i:s A')->after('date_format');
+            // Remove default_currency column (may not exist on fresh installs)
+            if (Schema::hasColumn('system_settings', 'default_currency')) {
+                $table->dropColumn('default_currency');
+            }
+
+            // Add time_format column (already in create migration on fresh installs)
+            if (!Schema::hasColumn('system_settings', 'time_format')) {
+                $table->string('time_format', 20)->default('h:i:s A')->after('date_format');
+            }
         });
     }
 

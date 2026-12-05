@@ -66,6 +66,13 @@ class FirmController extends Controller
 
         $firm = Firm::create($validated);
 
+        // Give the new firm its own case types, statuses, file types, etc.,
+        // copied from the firm the Super Administrator is working in.
+        $sourceFirmId = session('current_firm_id') ?? auth()->user()->firm_id;
+        if ($sourceFirmId) {
+            app(\App\Services\FirmReferenceData::class)->copy((int) $sourceFirmId, $firm);
+        }
+
         // Log activity
         activity()
             ->causedBy(auth()->user())
@@ -157,29 +164,28 @@ class FirmController extends Controller
             abort(403, 'Unauthorized access to firm management.');
         }
 
-        // Check all relationships before deletion
+        // Check all business data before deletion. Raw queries on purpose:
+        // the model relations go through the firm global scope, which filters
+        // on the Super Administrator's current firm and so always counted 0
+        // for any other firm, letting the delete cascade through its data.
         $relatedData = [];
-        
-        if ($firm->users()->count() > 0) {
-            $relatedData[] = $firm->users()->count() . ' users';
-        }
-        if ($firm->clients()->count() > 0) {
-            $relatedData[] = $firm->clients()->count() . ' clients';
-        }
-        if ($firm->partners()->count() > 0) {
-            $relatedData[] = $firm->partners()->count() . ' partners';
-        }
-        if ($firm->cases()->count() > 0) {
-            $relatedData[] = $firm->cases()->count() . ' cases';
-        }
-        if ($firm->receipts()->count() > 0) {
-            $relatedData[] = $firm->receipts()->count() . ' receipts';
-        }
-        if ($firm->bills()->count() > 0) {
-            $relatedData[] = $firm->bills()->count() . ' bills';
-        }
-        if ($firm->vouchers()->count() > 0) {
-            $relatedData[] = $firm->vouchers()->count() . ' vouchers';
+        $businessTables = [
+            'users', 'clients', 'partners', 'cases', 'case_files', 'case_parties',
+            'case_timelines', 'pre_quotations', 'quotations', 'tax_invoices',
+            'receipts', 'bills', 'vouchers', 'opening_balances', 'calendar_events',
+            'payees', 'agencies',
+        ];
+
+        foreach ($businessTables as $table) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable($table)
+                || ! \Illuminate\Support\Facades\Schema::hasColumn($table, 'firm_id')) {
+                continue;
+            }
+
+            $count = \Illuminate\Support\Facades\DB::table($table)->where('firm_id', $firm->id)->count();
+            if ($count > 0) {
+                $relatedData[] = $count . ' ' . str_replace('_', ' ', $table);
+            }
         }
 
         if (!empty($relatedData)) {

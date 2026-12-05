@@ -13,7 +13,7 @@ The contact form is now fully functional and will send emails using your SMTP se
 - **Port:** 465
 - **Security:** SSL/TLS
 - **Username:** general@naaelahsaleh.co
-- **Password:** Nsc@2018
+- **Password:** set in the `SMTP_PASS` environment variable (not stored in git)
 
 ---
 
@@ -106,7 +106,7 @@ naeelah-website/
 
 1. **reCAPTCHA v3** - Spam protection
    - Site Key: `6Lccb_krAAAAAB7WYgTKDk0TXk6XgzE__S2aj2DZ`
-   - Secret Key: `6Lccb_krAAAAAIX49CGiqN84fKD0D8w7Q11QLFtg`
+   - Secret Key: set in the `RECAPTCHA_SECRET` environment variable (not stored in git)
 
 2. **Server-side validation** - All fields checked
 
@@ -126,8 +126,8 @@ Create `.env.local` file:
 SMTP_HOST=mail.naaelahsaleh.co
 SMTP_PORT=465
 SMTP_USER=general@naaelahsaleh.co
-SMTP_PASS=Nsc@2018
-RECAPTCHA_SECRET=6Lccb_krAAAAAIX49CGiqN84fKD0D8w7Q11QLFtg
+SMTP_PASS=<your SMTP password>
+RECAPTCHA_SECRET=<your reCAPTCHA secret key>
 ```
 
 Then update `src/app/api/contact/route.ts`:

@@ -189,6 +189,7 @@
         </div>
     </div>
 
+    @can('manage-system-settings')
     <!-- System Settings Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">
@@ -385,7 +386,9 @@
             </form>
         </div>
     </div>
+    @endcan
 
+    @can('manage-email-settings')
     <!-- Email Settings Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">
@@ -548,7 +551,9 @@
             </form>
         </div>
     </div>
+    @endcan
 
+    @can('manage-weather-settings')
     <!-- Weather Settings Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">
@@ -787,7 +792,9 @@
             </form>
         </div>
     </div>
+    @endcan
 
+    @can('manage-security-settings')
     <!-- Security Settings Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">
@@ -947,7 +954,9 @@
             </form>
         </div>
     </div>
+    @endcan
 
+    @can('manage-security-settings')
     <!-- API Security Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">
         <div class="p-4 md:p-6 border-b border-gray-200">
@@ -1158,6 +1167,7 @@
             </form>
         </div>
     </div>
+    @endcan
 
     <!-- Opening Balance Section -->
     <div class="bg-white rounded shadow-md border border-gray-300">

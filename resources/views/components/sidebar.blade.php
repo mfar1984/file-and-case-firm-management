@@ -228,7 +228,7 @@
         </a>
         @endif
 
-        @if(PermissionHelper::hasPermission('manage-system-logs'))
+        @if(PermissionHelper::hasPermission('manage-firm-settings'))
         <a href="{{ route('settings.category') }}" class="sidebar-submenu-item {{ request()->routeIs('settings.category') ? 'active' : '' }}">
             <span class="material-icons text-xs mr-3">category</span>
             <span class="text-xs">Category</span>

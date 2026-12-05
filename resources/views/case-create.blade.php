@@ -305,8 +305,9 @@
                                 <input type="text" name="case_ref" value="{{ old('case_ref', $case->case_number ?? '') }}" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., 2025-11-A7JG8K" required>
                             @else
                                 <!-- Create mode: auto-generated, readonly with green background -->
-                                <input type="text" name="case_ref" value="Auto-Generated: {{ date('Y-m') }}-XXXXXX" readonly class="w-full px-3 py-2 border border-green-300 bg-green-50 rounded-sm text-xs text-green-700 font-medium cursor-not-allowed" placeholder="Will be auto-generated">
-                                <p class="text-xs text-green-600 mt-1">Format: YEAR-MONTH-6UNIQUEID (e.g., 2025-11-A7JG8K)</p>
+                                {{-- Display only: no name attribute, so the server generates the number. --}}
+                                <input type="text" value="Auto-generated when saved" readonly class="w-full px-3 py-2 border border-green-300 bg-green-50 rounded-sm text-xs text-green-700 font-medium cursor-not-allowed">
+                                <p class="text-xs text-green-600 mt-1">Format: YEAR-SECTION-RUNNING NO.-CLIENT (e.g., 2025-CA-1-MFBAR)</p>
                             @endif
                         </div>
                         <div>

@@ -11,23 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Add firm_id to roles table
-        Schema::table('roles', function (Blueprint $table) {
-            $table->foreignId('firm_id')->nullable()->constrained('firms')->onDelete('cascade');
-            $table->index('firm_id');
-        });
+        // With permission.teams = true the create_permission_tables migration
+        // already adds firm_id (team_foreign_key), so only add it when missing.
+        foreach (['roles', 'model_has_roles', 'model_has_permissions'] as $tableName) {
+            if (Schema::hasColumn($tableName, 'firm_id')) {
+                continue;
+            }
 
-        // Add firm_id to model_has_roles table
-        Schema::table('model_has_roles', function (Blueprint $table) {
-            $table->foreignId('firm_id')->nullable()->constrained('firms')->onDelete('cascade');
-            $table->index('firm_id');
-        });
-
-        // Add firm_id to model_has_permissions table
-        Schema::table('model_has_permissions', function (Blueprint $table) {
-            $table->foreignId('firm_id')->nullable()->constrained('firms')->onDelete('cascade');
-            $table->index('firm_id');
-        });
+            Schema::table($tableName, function (Blueprint $table) {
+                $table->foreignId('firm_id')->nullable()->constrained('firms')->onDelete('cascade');
+                $table->index('firm_id');
+            });
+        }
     }
 
     /**

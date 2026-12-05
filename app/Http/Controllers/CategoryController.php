@@ -1082,28 +1082,49 @@ class CategoryController extends Controller
                 }
             }
 
-            // Update custom fields - delete existing and create new ones
+            // Update custom fields in place. Deleting and re-creating them (the
+            // old behaviour) cascaded to case_custom_field_values and wiped the
+            // answers stored on every case in this section. Fields are matched
+            // by id when sent, otherwise by name; only fields removed from the
+            // form are deleted.
             if ($request->has('custom_fields')) {
-                // Delete existing custom fields
-                $sectionType->customFields()->delete();
+                $existing = $sectionType->customFields()->get();
+                $byId = $existing->keyBy('id');
+                $byName = $existing->keyBy(fn ($f) => mb_strtolower(trim($f->field_name)));
+                $keep = [];
 
-                // Create new custom fields
                 foreach ($request->custom_fields as $index => $fieldData) {
-                    if (!empty($fieldData['field_name']) && !empty($fieldData['field_type'])) {
-                        SectionCustomField::create([
+                    if (empty($fieldData['field_name']) || empty($fieldData['field_type'])) {
+                        continue;
+                    }
+
+                    $attributes = [
+                        'field_name' => $fieldData['field_name'],
+                        'field_type' => $fieldData['field_type'],
+                        'placeholder' => $fieldData['placeholder'] ?? '',
+                        'is_required' => isset($fieldData['is_required']) ? (bool) $fieldData['is_required'] : false,
+                        'field_options' => $fieldData['field_options'] ?? null,
+                        'conditional_document_code' => $fieldData['conditional_document_code'] ?? null,
+                        'sort_order' => $index + 1,
+                        'status' => 'active',
+                    ];
+
+                    $field = $byId->get($fieldData['id'] ?? null)
+                        ?? $byName->get(mb_strtolower(trim($fieldData['field_name'])));
+
+                    if ($field && ! in_array($field->id, $keep, true)) {
+                        $field->update($attributes);
+                    } else {
+                        $field = SectionCustomField::create($attributes + [
                             'section_type_id' => $sectionType->id,
-                            'field_name' => $fieldData['field_name'],
-                            'field_type' => $fieldData['field_type'],
-                            'placeholder' => $fieldData['placeholder'] ?? '',
-                            'is_required' => isset($fieldData['is_required']) ? (bool)$fieldData['is_required'] : false,
-                            'field_options' => isset($fieldData['field_options']) ? $fieldData['field_options'] : null,
-                            'conditional_document_code' => $fieldData['conditional_document_code'] ?? null,
-                            'sort_order' => $index + 1,
-                            'status' => 'active',
                             'firm_id' => $firmId,
                         ]);
                     }
+
+                    $keep[] = $field->id;
                 }
+
+                $sectionType->customFields()->whereNotIn('id', $keep)->delete();
             }
 
             DB::commit();

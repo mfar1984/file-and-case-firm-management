@@ -11,12 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('cases', function (Blueprint $table) {
-            // Drop the existing global unique constraint
-            $table->dropUnique(['case_number']);
+        $hasGlobalUnique = Schema::hasIndex('cases', 'cases_case_number_unique');
+        $hasCompositeUnique = Schema::hasIndex('cases', 'cases_case_number_firm_id_unique');
+
+        Schema::table('cases', function (Blueprint $table) use ($hasGlobalUnique, $hasCompositeUnique) {
+            // Drop the existing global unique constraint (absent on fresh installs)
+            if ($hasGlobalUnique) {
+                $table->dropUnique(['case_number']);
+            }
 
             // Add composite unique constraint for case_number + firm_id
-            $table->unique(['case_number', 'firm_id'], 'cases_case_number_firm_id_unique');
+            if (! $hasCompositeUnique) {
+                $table->unique(['case_number', 'firm_id'], 'cases_case_number_firm_id_unique');
+            }
         });
     }
 

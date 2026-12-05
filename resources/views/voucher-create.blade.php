@@ -123,7 +123,7 @@ input[type='number'] {
                             <option value="cash">Cash</option>
                             <option value="bank_transfer">Bank Transfer</option>
                             <option value="cheque">Cheque</option>
-                            <option value="auto_debit">Auto Debit</option>
+                            <option value="online_banking">Online Banking</option>
                             <option value="credit_card">Credit Card</option>
                         </select>
                     </div>

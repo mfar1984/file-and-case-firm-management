@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('section_types')) {
+            return;
+        }
+
         Schema::create('section_types', function (Blueprint $table) {
             $table->id();
             $table->string('code', 10); // CA, CR, PB, CVY

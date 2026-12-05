@@ -101,8 +101,9 @@ class FileManagementController extends Controller
 
         if ($request->hasFile('files')) {
             foreach ($request->file('files') as $file) {
-                $fileName = time() . '_' . $file->getClientOriginalName();
-                $filePath = $file->storeAs('case-files', $fileName, 'public');
+                // Random file name on the private disk; the original name is
+                // kept in file_name for downloads.
+                $filePath = $file->store('case-files', CaseFile::DISK);
 
                 \Log::info('Creating CaseFile record', [
                     'case_ref' => $request->case_ref,
@@ -163,12 +164,15 @@ class FileManagementController extends Controller
     public function download($id)
     {
         $file = CaseFile::findOrFail($id);
+        $disk = $file->storageDisk();
 
-        if (!Storage::disk('public')->exists($file->file_path)) {
+        if (!$disk) {
             return back()->with('error', 'File not found.');
         }
 
-        return Storage::disk('public')->download($file->file_path, $file->file_name);
+        return $disk->download($file->file_path, $file->file_name, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -186,17 +190,16 @@ class FileManagementController extends Controller
             abort(404);
         }
 
-        if (!Storage::disk('public')->exists($file->file_path)) {
+        $disk = $file->storageDisk();
+        if (!$disk) {
             abort(404);
         }
 
-        // Stream inline with correct headers
-        $mime = $file->mime_type ?: Storage::disk('public')->mimeType($file->file_path);
-        $contents = Storage::disk('public')->get($file->file_path);
-        return response($contents, 200, [
-            'Content-Type' => $mime,
-            'Content-Disposition' => 'inline; filename="' . ($file->file_name ?? basename($file->file_path)) . '"'
-        ]);
+        // Stream inline; nosniff stops the browser treating it as HTML.
+        return $disk->response($file->file_path, $file->file_name ?? basename($file->file_path), [
+            'Content-Type' => $file->mime_type ?: $disk->mimeType($file->file_path),
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
     }
 
     /**
@@ -266,9 +269,7 @@ class FileManagementController extends Controller
             ->log("File {$file->file_name} deleted from case {$file->case_ref}");
 
         // Delete physical file
-        if (Storage::disk('public')->exists($file->file_path)) {
-            Storage::disk('public')->delete($file->file_path);
-        }
+        $file->deleteStoredFile();
 
         // Delete database record
         $file->delete();

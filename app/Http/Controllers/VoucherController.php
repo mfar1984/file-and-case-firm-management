@@ -180,7 +180,7 @@ class VoucherController extends Controller
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
-            'payment_method' => 'required|string',
+            'payment_method' => 'required|in:cash,cheque,bank_transfer,online_banking,credit_card', // matches the DB enum
             'payment_date' => 'required|date',
             'approved_by' => 'required|string|max:255',
             'remark' => 'nullable|string',
@@ -281,7 +281,7 @@ class VoucherController extends Controller
             'contact_person' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
-            'payment_method' => 'required|string',
+            'payment_method' => 'required|in:cash,cheque,bank_transfer,online_banking,credit_card', // matches the DB enum
             'payment_date' => 'required|date',
             'approved_by' => 'required|string|max:255',
             'remark' => 'nullable|string',

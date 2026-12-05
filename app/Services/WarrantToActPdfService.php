@@ -94,11 +94,11 @@ class WarrantToActPdfService
             // Page 3 and beyond will just use the template without additional content
         }
 
-        // Save to public disk
+        // Save to the private case-files disk
         $tmpPath = storage_path('app/'.uniqid('wta_', true).'.pdf');
         $pdf->Output($tmpPath, 'F');
         $stream = fopen($tmpPath, 'r');
-        Storage::disk('public')->put($outputRelativePath, $stream);
+        Storage::disk(\App\Models\CaseFile::DISK)->put($outputRelativePath, $stream);
         fclose($stream);
         @unlink($tmpPath);
     }
