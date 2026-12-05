@@ -103,22 +103,22 @@ class UserCreationService
     }
 
     /**
-     * Create a user account for a partner
+     * Create a user account for a partner.
+     *
+     * The account gets a random password that is never shown or sent: the partner
+     * sets their own password from the emailed link (see PartnerAccess::sendInvite).
      */
     public static function createUserForPartner($partnerData)
     {
         // Generate username from firm name using @partner format
         $username = self::generatePartnerUsername($partnerData['firm_name']);
-        
-        // Generate password
-        $password = self::generatePassword();
-        
+
         // Generate professional email format for username
         $generatedEmail = self::generatePartnerEmail($partnerData['firm_name']);
-        
+
         // Use actual partner email if provided, otherwise use generated email
         $email = !empty($partnerData['incharge_email']) ? $partnerData['incharge_email'] : $generatedEmail;
-        
+
         // Get firm context for user creation
         $currentUser = auth()->user();
         $firmId = null;
@@ -141,7 +141,8 @@ class UserCreationService
             'username' => $username,
             'email' => $email,
             'phone' => $partnerData['incharge_contact'] ?? null,
-            'password' => Hash::make($password),
+            // Random and never shown: the partner sets a real password from the invitation.
+            'password' => Hash::make(Str::random(64)),
             'department' => 'Partner',
             'notes' => 'Auto-generated user account for partner firm: ' . $partnerData['firm_name'],
             'firm_id' => $firmId,
@@ -150,47 +151,9 @@ class UserCreationService
         // Assign partner role
         $user->assignRole('Partner');
 
-        // Send email verification notification
-        if (EmailConfigurationService::isEmailConfigured()) {
-            try {
-                EmailConfigurationService::configureEmailSettings();
-                $user->sendEmailVerificationNotification();
-            } catch (\Exception $e) {
-                \Log::error('Failed to send email verification: ' . $e->getMessage());
-            }
-        }
-
-        // Send email notification if email is provided and email is configured
-        if (!empty($partnerData['incharge_email']) && EmailConfigurationService::isEmailConfigured()) {
-            // Check if user account notifications are enabled
-            $emailSettings = EmailConfigurationService::getEmailSettings();
-            if ($emailSettings->notify_user_accounts) {
-                try {
-                    // Configure email settings from database
-                    EmailConfigurationService::configureEmailSettings();
-
-                    // Get firm name for email
-                    $firmId = session('current_firm_id') ?? auth()->user()->firm_id;
-                    $firm = \App\Models\Firm::find($firmId);
-                    $firmName = $firm ? $firm->name : 'Naeelah Firm';
-
-                    Mail::to($partnerData['incharge_email'])->send(new UserAccountCreated([
-                        'name' => $partnerData['incharge_name'],
-                        'username' => $username,
-                        'email' => $email,
-                        'password' => $password,
-                    ], 'partner', $firmName));
-                } catch (\Exception $e) {
-                    // Log error but don't fail the creation
-                    \Log::error('Failed to send email notification: ' . $e->getMessage());
-                }
-            }
-        }
-
         return [
             'user' => $user,
             'username' => $username,
-            'password' => $password,
         ];
     }
 

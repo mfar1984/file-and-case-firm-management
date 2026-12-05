@@ -102,10 +102,12 @@
                 <div class="value">{{ $userData['email'] }}</div>
             </div>
             
+            @if(!empty($userData['password']))
             <div class="credential-item">
                 <div class="label">Password:</div>
                 <div class="value">{{ $userData['password'] }}</div>
             </div>
+            @endif
             
             <div class="credential-item">
                 <div class="label">Account Type:</div>

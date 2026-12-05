@@ -47,8 +47,8 @@ class NewPasswordController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                // A link sent by staff (client portal invitation, or Reset Password in
-                // User Management) confirms the email when it is used. Ordinary
+                // A link sent by staff (client portal or partner invitation, or Reset
+                // Password in User Management) confirms the email when it is used. Ordinary
                 // "forgot password" resets never change email verification.
                 if ($user->portal_invited_at && $user->is_active !== false) {
                     $user->forceFill([

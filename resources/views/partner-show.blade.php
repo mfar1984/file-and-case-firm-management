@@ -22,6 +22,17 @@
                         <span class="material-icons text-xs mr-1">edit</span>
                         Edit Partner
                     </a>
+                    @if($partner->user && ! $partner->is_banned)
+                    @can('edit-partners')
+                    <form action="{{ route('partner.send-access-link', $partner->id) }}" method="POST" class="inline" data-confirm="Email {{ $partner->user->name }} a link to set their password?">
+                        @csrf
+                        <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-md text-xs font-medium flex items-center">
+                            <span class="material-icons text-xs mr-1">mail</span>
+                            Send Set-Password Link
+                        </button>
+                    </form>
+                    @endcan
+                    @endif
                     <form action="{{ route('partner.toggle-ban', $partner->id) }}" method="POST" class="inline">
                         @csrf
                         <button class="bg-{{ $partner->is_banned ? 'green' : 'red' }}-600 hover:bg-{{ $partner->is_banned ? 'green' : 'red' }}-700 text-white px-3 py-1 rounded-md text-xs font-medium flex items-center">
