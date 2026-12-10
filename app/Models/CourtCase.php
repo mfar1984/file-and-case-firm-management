@@ -89,6 +89,13 @@ class CourtCase extends Model
             }
         });
 
+        // Tell the case's clients about a status change (when the firm has this email on).
+        static::updated(function (CourtCase $case) {
+            if ($case->wasChanged('case_status_id') && $case->case_status_id) {
+                app(\App\Services\ClientNotifier::class)->caseStatusChanged($case);
+            }
+        });
+
         // Case files are tied to the case by its number: move them along when it is renumbered
         static::updated(function (CourtCase $case) {
             $old = $case->getOriginal('case_number');

@@ -128,8 +128,10 @@ class CalendarController extends Controller
             return [
                 'id' => $event->id,
                 'title' => $event->title,
-                'start' => $event->start_date->toISOString(),
-                'end' => $event->end_date->toISOString(),
+                // Wall-clock time with no zone: FullCalendar shows it as is, and
+                // the forms send the same wall-clock time back.
+                'start' => $event->start_date->format('Y-m-d\TH:i:s'),
+                'end' => $event->end_date->format('Y-m-d\TH:i:s'),
                 'description' => $event->description,
                 'location' => $event->location,
                 'category' => $event->category,
@@ -313,12 +315,25 @@ class CalendarController extends Controller
             'location' => 'nullable|string|max:255',
             'category' => 'required|string|max:100',
             'reminder_minutes' => 'nullable|integer|min:0',
+            'case_id' => 'nullable|integer',
         ]);
 
-        $event->update($request->only([
+        $data = $request->only([
             'title', 'description', 'start_date', 'end_date',
             'location', 'category', 'reminder_minutes'
-        ]));
+        ]);
+        // The edit form sends case_id; drag and resize do not, so leave it alone then.
+        if ($request->has('case_id')) {
+            $data['case_id'] = null;
+            if ($request->filled('case_id')) {
+                $case = \App\Models\CourtCase::find($request->integer('case_id'));
+                if (! $case) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['case_id' => 'Choose a case of this firm.']);
+                }
+                $data['case_id'] = $case->id;
+            }
+        }
+        $event->update($data);
 
         if ($event->wasChanged(['start_date', 'reminder_minutes', 'title'])) {
             NotificationService::syncCalendarReminder($event);

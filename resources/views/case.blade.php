@@ -415,19 +415,6 @@ document.addEventListener('DOMContentLoaded', function() {
     displayCases();
     updatePagination();
 
-    // Handle status change buttons
-    document.addEventListener('click', async function(e) {
-        if (e.target.classList.contains('change-status-btn')) {
-            const caseId = e.target.dataset.caseId;
-            const statusId = e.target.dataset.statusId;
-            const statusName = e.target.dataset.statusName;
-
-            if (await appConfirm('Are you sure you want to change the status to "' + statusName + '"?')) {
-                // Add your status change logic here
-                console.log('Changing case', caseId, 'to status', statusId);
-            }
-        }
-    });
 });
 
 // Display functions
@@ -656,6 +643,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch(`/case/${caseId}/change-status`, {
             method: 'POST',
             headers: {
+                'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             },
@@ -682,6 +670,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch(`/case/${caseId}`, {
             method: 'DELETE',
             headers: {
+                'Accept': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             }
         })

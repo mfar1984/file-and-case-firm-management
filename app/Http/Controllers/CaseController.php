@@ -737,6 +737,9 @@ class CaseController extends Controller
 
             DB::commit();
 
+            // Email the case's clients, when the firm has this turned on.
+            app(\App\Services\ClientNotifier::class)->caseOpened($case->fresh());
+
             return redirect()->route('case.show', $case->id)->with('success', $workflow
                 ? "Case created. Workflow \"{$workflow->name}\" started."
                 : 'Case created successfully!');
@@ -826,6 +829,13 @@ class CaseController extends Controller
 
             $oldStatus = $case->caseStatus->name ?? 'Unknown';
 
+            // Only a status of the case's own firm.
+            $statusOk = \App\Models\CaseStatus::withoutGlobalScope(\App\Scopes\FirmScope::class)
+                ->where('firm_id', $case->firm_id)->whereKey((int) $request->status_id)->exists();
+            if (! $statusOk) {
+                return response()->json(['success' => false, 'message' => 'Choose a status of this firm.'], 422);
+            }
+
             $case->update([
                 'case_status_id' => $request->status_id
             ]);
@@ -884,7 +894,7 @@ class CaseController extends Controller
                 'location' => 'nullable|string|max:255',
                 'status' => 'required|string',
                 // Metadata fields
-                'priority' => 'nullable|string|in:high,medium,low',
+                'priority' => 'nullable|string|in:high,medium,low,urgent',
                 'case_type' => 'nullable|string|max:100',
                 'case_number' => 'nullable|string|max:100',
                 'judge_name' => 'nullable|string|max:255',
@@ -1044,8 +1054,10 @@ class CaseController extends Controller
                 $eventDateTime = $request->event_date . ' ' . $request->event_time;
             }
 
-            // Prepare metadata
-            $metadata = [];
+            // Prepare metadata. Keep what the form does not edit (who created
+            // the event); the editable keys and the extra details come from the form.
+            $metadata = collect($timelineEvent->metadata ?? [])->only(['created_by_user'])->all();
+            $metadata['location'] = $request->location ?? '';
             $metadataFields = [
                 'priority', 'case_type', 'case_number', 'judge_name',
                 'filing_date', 'court_location', 'hearing_type', 'parties_notified'
@@ -1079,7 +1091,6 @@ class CaseController extends Controller
                 'description' => $request->description ?? '',
                 'status' => $request->status,
                 'event_date' => $eventDateTime,
-                'location' => $request->location ?? '',
                 'metadata' => $metadata,
                 'updated_by' => auth()->id(),
             ]);
@@ -1288,7 +1299,7 @@ class CaseController extends Controller
             'section' => 'nullable|string|max:255',
             'initiating_document' => 'nullable|string|max:255',
             'case_type_id' => 'required|exists:case_types,id',
-            'case_status_id' => 'required|exists:case_statuses,id',
+            'case_status_id' => ['required', \Illuminate\Validation\Rule::exists('case_statuses', 'id')->where('firm_id', $case->firm_id)],
             'judge_name' => 'nullable|string|max:255',
             'court_name' => 'nullable|string|max:255',
             'claim_amount' => 'nullable|numeric|min:0',

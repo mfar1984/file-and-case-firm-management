@@ -240,6 +240,7 @@ async function resetPassword(userId, button) {
         fetch(`/settings/user/${userId}/reset-password`, {
             method: 'POST',
             headers: {
+                'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             }
@@ -275,6 +276,7 @@ async function verifyEmail(userId, button) {
         fetch(`/settings/user/${userId}/verify-email`, {
             method: 'POST',
             headers: {
+                'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             }

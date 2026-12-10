@@ -106,11 +106,13 @@
             status: status,
             documents: sectionType && sectionType.initiating_documents ?
                 sectionType.initiating_documents.map(doc => ({
+                    id: doc.id,
                     document_name: doc.document_name,
                     document_code: doc.document_code
                 })) : [{ document_name: '', document_code: '' }],
             customFields: sectionType && sectionType.custom_fields ?
                 sectionType.custom_fields.map(field => ({
+                    id: field.id,
                     field_name: field.field_name,
                     field_type: field.field_type,
                     placeholder: field.placeholder || '',
@@ -152,6 +154,7 @@
 
         fetch('{{ route("settings.category.type.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -182,6 +185,7 @@
 
         fetch('{{ url("/settings/category/tax-category") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -212,6 +216,7 @@
 
         fetch('{{ route("settings.category.status.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -242,6 +247,7 @@
 
         fetch('{{ url("/settings/category/type") }}/' + this.editTypeForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -272,6 +278,7 @@
 
         fetch('{{ url("/settings/category/tax-category") }}/' + this.editTaxCategoryForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -302,6 +309,7 @@
 
         fetch('{{ url("/settings/category/status") }}/' + this.editStatusForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -329,6 +337,7 @@
 
             fetch('{{ url("/settings/category/type") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -355,6 +364,7 @@
 
             fetch('{{ url("/settings/category/tax-category") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -381,6 +391,7 @@
 
             fetch('{{ url("/settings/category/status") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -418,6 +429,7 @@
 
         fetch('{{ route("settings.category.file-type.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -448,6 +460,7 @@
 
         fetch('{{ url("/settings/category/file-type") }}/' + this.editFileTypeForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -475,6 +488,7 @@
 
             fetch('{{ url("/settings/category/file-type") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -502,6 +516,7 @@
 
         fetch('{{ route("settings.specialization.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -532,6 +547,7 @@
 
         fetch('{{ url("/settings/category/specialization") }}/' + this.editSpecializationForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -563,6 +579,7 @@
 
         fetch('{{ route("settings.category.event-status.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -596,6 +613,7 @@
 
         fetch('{{ url("/settings/category/event-status") }}/' + this.editEventStatusForm.id, {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -628,6 +646,7 @@
 
         fetch('{{ route("payee.store") }}', {
             method: 'POST',
+            headers: { 'Accept': 'application/json' },
             body: formData
         })
         .then(response => response.json())
@@ -715,6 +734,7 @@
 
             fetch('{{ url("/settings/category/specialization") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -741,6 +761,7 @@
 
             fetch('{{ url("/settings/category/event-status") }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: formData
             })
             .then(response => response.json())
@@ -855,7 +876,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditTypeModal('{{ $type->id }}', '{{ $type->code }}', '{{ $type->description }}', '{{ $type->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditTypeModal(@js($type->id), @js($type->code), @js($type->description), @js($type->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteType({{ $type->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -913,110 +934,27 @@
 
         <!-- Mobile Card View for Type of Case -->
         <div class="md:hidden p-4 space-y-4">
-            <!-- Type Card 1 -->
+            @foreach($caseTypes as $type)
             <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">CR</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
+                        <span class="text-sm font-medium text-gray-800">{{ $type->code }}</span>
+                        <span class="inline-block {{ $type->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($type->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditTypeModal('CR', 'Criminal', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditTypeModal(@js($type->id), @js($type->code), @js($type->description), @js($type->status))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
+                        <button @click="deleteType({{ $type->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
                             <span class="material-icons text-red-600 text-sm">delete</span>
                         </button>
                     </div>
                 </div>
                 <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Criminal</span>
+                    <span class="text-sm text-gray-700">{{ $type->description }}</span>
                 </div>
             </div>
-
-            <!-- Type Card 2 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">CA</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditTypeModal('CA', 'Civil Action', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Civil Action</span>
-                </div>
-            </div>
-
-            <!-- Type Card 3 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">CVY</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditTypeModal('CVY', 'Conveyancing', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Conveyancing</span>
-                </div>
-            </div>
-
-            <!-- Type Card 4 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">PB</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditTypeModal('PB', 'Probate/ Letter of Administration', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Probate/ Letter of Administration</span>
-                </div>
-            </div>
-
-            <!-- Type Card 5 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">AGT</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditTypeModal('AGT', 'Agreement', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Agreement</span>
-                </div>
-            </div>
+            @endforeach
         </div>
         @else
         <div class="hidden md:block p-6">
@@ -1115,7 +1053,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditExpenseCategoryModal({{ $category->id }}, '{{ $category->name }}', '{{ $category->description }}', '{{ $category->status }}', {{ $category->sort_order }})" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditExpenseCategoryModal({{ $category->id }}, @js($category->name), @js($category->description), @js($category->status), {{ $category->sort_order }})" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteExpenseCategory({{ $category->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -1365,7 +1303,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditSectionTypeModal({{ $sectionType->id }}, '{{ $sectionType->code }}', '{{ $sectionType->name }}', '{{ $sectionType->description }}', '{{ $sectionType->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditSectionTypeModal({{ $sectionType->id }}, @js($sectionType->code), @js($sectionType->name), @js($sectionType->description), @js($sectionType->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteSectionType({{ $sectionType->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -1804,7 +1742,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditTaxCategoryModal('{{ $taxCategory->id }}', '{{ $taxCategory->name }}', '{{ $taxCategory->tax_rate }}', '{{ $taxCategory->sort_order }}', '{{ $taxCategory->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditTaxCategoryModal(@js($taxCategory->id), @js($taxCategory->name), @js($taxCategory->tax_rate), @js($taxCategory->sort_order), @js($taxCategory->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteTaxCategory({{ $taxCategory->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -1870,7 +1808,7 @@
                         <span class="inline-block {{ $taxCategory->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($taxCategory->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditTaxCategoryModal('{{ $taxCategory->id }}', '{{ $taxCategory->name }}', '{{ $taxCategory->tax_rate }}', '{{ $taxCategory->sort_order }}', '{{ $taxCategory->status }}')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditTaxCategoryModal(@js($taxCategory->id), @js($taxCategory->name), @js($taxCategory->tax_rate), @js($taxCategory->sort_order), @js($taxCategory->status))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
                         <button @click="deleteTaxCategory({{ $taxCategory->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -1978,7 +1916,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditStatusModal('{{ $status->id }}', '{{ $status->name }}', '{{ $status->description }}', '{{ $status->color }}', '{{ $status->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditStatusModal(@js($status->id), @js($status->name), @js($status->description), @js($status->color), @js($status->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteStatus({{ $status->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -2036,140 +1974,28 @@
 
         <!-- Mobile Card View for Category Status -->
         <div class="md:hidden p-4 space-y-4">
-            <!-- Status Card 1 -->
+            @foreach($caseStatuses as $status)
             <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">Consultation</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
+                        <div class="w-4 h-4 bg-{{ $status->color }}-500 rounded"></div>
+                        <span class="text-sm font-medium text-gray-800">{{ $status->name }}</span>
+                        <span class="inline-block {{ $status->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($status->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditStatusModal('Consultation', 'Initial consultation with client', 'blue', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditStatusModal(@js($status->id), @js($status->name), @js($status->description), @js($status->color), @js($status->status))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
+                        <button @click="deleteStatus({{ $status->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
                             <span class="material-icons text-red-600 text-sm">delete</span>
                         </button>
                     </div>
                 </div>
-                <div class="space-y-2">
-                    <div class="flex items-center">
-                        <div class="w-4 h-4 bg-blue-500 rounded mr-2"></div>
-                        <span class="text-xs text-gray-600">Blue</span>
-                    </div>
-                </div>
                 <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Initial consultation with client</span>
+                    <span class="text-sm text-gray-700">{{ $status->description }}</span>
                 </div>
             </div>
-
-            <!-- Status Card 2 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">Quotation</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditStatusModal('Quotation', 'Fee quotation provided to client', 'yellow', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="space-y-2">
-                    <div class="flex items-center">
-                        <div class="w-4 h-4 bg-yellow-500 rounded mr-2"></div>
-                        <span class="text-xs text-gray-600">Yellow</span>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Fee quotation provided to client</span>
-                </div>
-            </div>
-
-            <!-- Status Card 3 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">Open file</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditStatusModal('Open file', 'Case file opened and active', 'green', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="space-y-2">
-                    <div class="flex items-center">
-                        <div class="w-4 h-4 bg-green-500 rounded mr-2"></div>
-                        <span class="text-xs text-gray-600">Green</span>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Case file opened and active</span>
-                </div>
-            </div>
-
-            <!-- Status Card 4 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">Proceed</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditStatusModal('Proceed', 'Case proceeding with legal action', 'purple', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="space-y-2">
-                    <div class="flex items-center">
-                        <div class="w-4 h-4 bg-purple-500 rounded mr-2"></div>
-                        <span class="text-xs text-gray-600">Purple</span>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Case proceeding with legal action</span>
-                </div>
-            </div>
-
-            <!-- Status Card 5 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                        <span class="text-sm font-medium text-gray-800">Closed file</span>
-                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>
-                    </div>
-                    <div class="flex space-x-2">
-                        <button @click="openEditStatusModal('Closed file', 'Case completed and file closed', 'gray', 'active')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
-                            <span class="material-icons text-yellow-700 text-sm">edit</span>
-                        </button>
-                        <button class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
-                            <span class="material-icons text-red-600 text-sm">delete</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="space-y-2">
-                    <div class="flex items-center">
-                        <div class="w-4 h-4 bg-gray-500 rounded mr-2"></div>
-                        <span class="text-xs text-gray-600">Gray</span>
-                    </div>
-                </div>
-                <div class="pt-2 border-t border-gray-100">
-                    <span class="text-sm text-gray-700">Case completed and file closed</span>
-                </div>
-            </div>
+            @endforeach
         </div>
         @else
         <div class="hidden md:block p-6">
@@ -2266,7 +2092,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditFileTypeModal('{{ $ft->id }}', '{{ $ft->code }}', '{{ $ft->description }}', '{{ $ft->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditFileTypeModal(@js($ft->id), @js($ft->code), @js($ft->description), @js($ft->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteFileType({{ $ft->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -2332,7 +2158,7 @@
                         <span class="inline-block {{ $ft->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($ft->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditFileTypeModal('{{ $ft->id }}', '{{ $ft->code }}', '{{ $ft->description }}', '{{ $ft->status }}')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditFileTypeModal(@js($ft->id), @js($ft->code), @js($ft->description), @js($ft->status))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
                         <button @click="deleteFileType({{ $ft->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -2821,7 +2647,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditSpecializationModal('{{ $spec->id }}', '{{ $spec->specialist_name }}', '{{ $spec->description }}', '{{ $spec->status }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditSpecializationModal(@js($spec->id), @js($spec->specialist_name), @js($spec->description), @js($spec->status))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteSpecialization({{ $spec->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -2887,7 +2713,7 @@
                         <span class="inline-block {{ $spec->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($spec->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditSpecializationModal('{{ $spec->id }}', '{{ $spec->specialist_name }}', '{{ $spec->description }}', '{{ $spec->status }}')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditSpecializationModal(@js($spec->id), @js($spec->specialist_name), @js($spec->description), @js($spec->status))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
                         <button @click="deleteSpecialization({{ $spec->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -3009,7 +2835,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditEventStatusModal('{{ $eventStatus->id }}', '{{ $eventStatus->name }}', '{{ $eventStatus->description }}', '{{ $eventStatus->background_color }}', '{{ $eventStatus->icon }}', '{{ $eventStatus->status }}', '{{ $eventStatus->sort_order }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditEventStatusModal(@js($eventStatus->id), @js($eventStatus->name), @js($eventStatus->description), @js($eventStatus->background_color), @js($eventStatus->icon), @js($eventStatus->status), @js($eventStatus->sort_order))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deleteEventStatus({{ $eventStatus->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -3078,7 +2904,7 @@
                         <span class="inline-block {{ $eventStatus->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ ucfirst($eventStatus->status) }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditEventStatusModal('{{ $eventStatus->id }}', '{{ $eventStatus->name }}', '{{ $eventStatus->description }}', '{{ $eventStatus->background_color }}', '{{ $eventStatus->icon }}', '{{ $eventStatus->status }}', '{{ $eventStatus->sort_order }}')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditEventStatusModal(@js($eventStatus->id), @js($eventStatus->name), @js($eventStatus->description), @js($eventStatus->background_color), @js($eventStatus->icon), @js($eventStatus->status), @js($eventStatus->sort_order))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
                         <button @click="deleteEventStatus({{ $eventStatus->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -3202,7 +3028,7 @@
                             </td>
                             <td class="py-1 px-4">
                                 <div class="flex justify-center space-x-1 items-center">
-                                    <button @click="openEditPayeeModal('{{ $payee->id }}', '{{ $payee->name }}', '{{ $payee->category }}', '{{ $payee->address ?? '' }}', '{{ $payee->contact_person ?? '' }}', '{{ $payee->phone ?? '' }}', '{{ $payee->email ?? '' }}', '{{ $payee->is_active ? '1' : '0' }}')" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
+                                    <button @click="openEditPayeeModal(@js($payee->id), @js($payee->name), @js($payee->category), @js($payee->address ?? ''), @js($payee->contact_person ?? ''), @js($payee->phone ?? ''), @js($payee->email ?? ''), @js($payee->is_active ? '1' : '0'))" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit">
                                         <span class="material-icons text-base">edit</span>
                                     </button>
                                     <button @click="deletePayee({{ $payee->id }})" class="p-0.5 text-red-600 hover:text-red-700" title="Delete">
@@ -3268,7 +3094,7 @@
                         <span class="inline-block {{ $payee->is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }} px-2 py-1 rounded-full text-xs">{{ $payee->is_active ? 'Active' : 'Inactive' }}</span>
                     </div>
                     <div class="flex space-x-2">
-                        <button @click="openEditPayeeModal('{{ $payee->id }}', '{{ $payee->name }}', '{{ $payee->category }}', '{{ $payee->address ?? '' }}', '{{ $payee->contact_person ?? '' }}', '{{ $payee->phone ?? '' }}', '{{ $payee->email ?? '' }}', '{{ $payee->is_active ? '1' : '0' }}')" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
+                        <button @click="openEditPayeeModal(@js($payee->id), @js($payee->name), @js($payee->category), @js($payee->address ?? ''), @js($payee->contact_person ?? ''), @js($payee->phone ?? ''), @js($payee->email ?? ''), @js($payee->is_active ? '1' : '0'))" class="p-2 bg-yellow-50 rounded hover:bg-yellow-100 border border-yellow-100">
                             <span class="material-icons text-yellow-700 text-sm">edit</span>
                         </button>
                         <button @click="deletePayee({{ $payee->id }})" class="p-2 bg-red-50 rounded hover:bg-red-100 border border-red-100">
@@ -3444,6 +3270,7 @@
 
             fetch('{{ route('settings.agency.store') }}', {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: fd
             })
             .then(response => {
@@ -3479,6 +3306,7 @@
 
             fetch('{{ url('/settings/agency') }}/' + this.editAgencyForm.id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: fd
             })
             .then(response => response.json())
@@ -3506,6 +3334,7 @@
 
             fetch('{{ url('/settings/agency') }}/' + id, {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: fd
             })
             .then(response => response.json())
@@ -3537,6 +3366,7 @@
 
             fetch('{{ route('settings.agency.bulk') }}', {
                 method: 'POST',
+                headers: { 'Accept': 'application/json' },
                 body: fd
             })
             .then(response => response.json())
@@ -4211,345 +4041,6 @@ function categorySectionTbody(title) {
     return null;
 }
 
-function submitTypeForm() {
-    const formData = new FormData();
-    formData.append('code', this.typeForm.code);
-    formData.append('description', this.typeForm.description);
-    formData.append('status', this.typeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    fetch('{{ route("settings.category.type.store") }}', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Case type created successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while creating the case type.');
-    });
-
-    this.showTypeModal = false;
-    this.typeForm = { code: '', description: '', status: 'active' };
-}
-
-function submitStatusForm() {
-    const formData = new FormData();
-    formData.append('name', this.statusForm.name);
-    formData.append('description', this.statusForm.description);
-    formData.append('color', this.statusForm.color);
-    formData.append('status', this.statusForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    fetch('{{ route("settings.category.status.store") }}', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Case status created successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while creating the case status.');
-    });
-
-    this.showStatusModal = false;
-    this.statusForm = { name: '', description: '', color: 'blue', status: 'active' };
-}
-
-function submitEditTypeForm() {
-    const formData = new FormData();
-    formData.append('code', this.editTypeForm.code);
-    formData.append('description', this.editTypeForm.description);
-    formData.append('status', this.editTypeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-    formData.append('_method', 'PUT');
-
-    fetch('{{ url("/settings/category/type") }}/' + this.editTypeForm.id, {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Case type updated successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while updating the case type.');
-    });
-
-    this.showEditTypeModal = false;
-}
-
-function submitEditStatusForm() {
-    const formData = new FormData();
-    formData.append('name', this.editStatusForm.name);
-    formData.append('description', this.editStatusForm.description);
-    formData.append('color', this.editStatusForm.color);
-    formData.append('status', this.editStatusForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-    formData.append('_method', 'PUT');
-
-    fetch('{{ url("/settings/category/status") }}/' + this.editStatusForm.id, {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Case status updated successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while updating the case status.');
-    });
-
-    this.showEditStatusModal = false;
-}
-
-async function deleteType(id) {
-    if (await appConfirm('Are you sure you want to delete this case type?')) {
-        const formData = new FormData();
-        formData.append('_token', '{{ csrf_token() }}');
-        formData.append('_method', 'DELETE');
-
-        fetch('{{ url("/settings/category/type") }}/' + id, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('Case type deleted successfully!');
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while deleting the case type.');
-        });
-    }
-}
-
-async function deleteStatus(id) {
-    if (await appConfirm('Are you sure you want to delete this case status?')) {
-        const formData = new FormData();
-        formData.append('_token', '{{ csrf_token() }}');
-        formData.append('_method', 'DELETE');
-
-        fetch('{{ url("/settings/category/status") }}/' + id, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('Case status deleted successfully!');
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while deleting the case status.');
-        });
-    }
-}
-
-function submitFileTypeForm() {
-    const formData = new FormData();
-    formData.append('code', this.fileTypeForm.code);
-    formData.append('description', this.fileTypeForm.description);
-    formData.append('status', this.fileTypeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    fetch('{{ route("settings.category.file-type.store") }}', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('File type created successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while creating the file type.');
-    });
-
-    this.showFileTypeModal = false;
-    this.fileTypeForm = { code: '', description: '', status: 'active' };
-}
-
-function submitEditFileTypeForm() {
-    const formData = new FormData();
-    formData.append('code', this.editFileTypeForm.code);
-    formData.append('description', this.editFileTypeForm.description);
-    formData.append('status', this.editFileTypeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-    formData.append('_method', 'PUT');
-
-    fetch('{{ url("/settings/category/file-type") }}/' + this.editFileTypeForm.id, {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('File type updated successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while updating the file type.');
-    });
-
-    this.showEditFileTypeModal = false;
-}
-
-async function deleteFileType(id) {
-    if (await appConfirm('Are you sure you want to delete this file type?')) {
-        const formData = new FormData();
-        formData.append('_token', '{{ csrf_token() }}');
-        formData.append('_method', 'DELETE');
-
-        fetch('{{ url("/settings/category/file-type") }}/' + id, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('File type deleted successfully!');
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while deleting the file type.');
-        });
-    }
-}
-
-// Payee Functions
-function submitPayeeForm() {
-    const formData = new FormData();
-    formData.append('name', document.querySelector('[x-data]').__x.$data.payeeForm.name);
-    formData.append('category', document.querySelector('[x-data]').__x.$data.payeeForm.category);
-    formData.append('address', document.querySelector('[x-data]').__x.$data.payeeForm.address);
-    formData.append('contact_person', document.querySelector('[x-data]').__x.$data.payeeForm.contact_person);
-    formData.append('phone', document.querySelector('[x-data]').__x.$data.payeeForm.phone);
-    formData.append('email', document.querySelector('[x-data]').__x.$data.payeeForm.email);
-    formData.append('status', document.querySelector('[x-data]').__x.$data.payeeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    fetch('{{ route("payee.store") }}', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Payee created successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while creating the payee.');
-    });
-}
-
-function submitEditPayeeForm() {
-    const formData = new FormData();
-    formData.append('name', document.querySelector('[x-data]').__x.$data.editPayeeForm.name);
-    formData.append('category', document.querySelector('[x-data]').__x.$data.editPayeeForm.category);
-    formData.append('address', document.querySelector('[x-data]').__x.$data.editPayeeForm.address);
-    formData.append('contact_person', document.querySelector('[x-data]').__x.$data.editPayeeForm.contact_person);
-    formData.append('phone', document.querySelector('[x-data]').__x.$data.editPayeeForm.phone);
-    formData.append('email', document.querySelector('[x-data]').__x.$data.editPayeeForm.email);
-    formData.append('status', document.querySelector('[x-data]').__x.$data.editPayeeForm.status);
-    formData.append('_token', '{{ csrf_token() }}');
-
-    fetch('{{ route("payee.update", ["id" => ":id"]) }}'.replace(':id', document.querySelector('[x-data]').__x.$data.editPayeeForm.id), {
-        method: 'PUT',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert('Payee updated successfully!');
-            location.reload();
-        } else {
-            alert('Error: ' + data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('An error occurred while updating the payee.');
-    });
-}
-
-async function deletePayee(id) {
-    if (await appConfirm('Are you sure you want to delete this payee?')) {
-        fetch('{{ route("payee.destroy", ["id" => ":id"]) }}'.replace(':id', id), {
-            method: 'DELETE',
-            headers: {
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                alert('Payee deleted successfully!');
-                location.reload();
-            } else {
-                alert('Error: ' + data.message);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('An error occurred while deleting the payee.');
-        });
-    }
-}
-
 // Expense Category Functions
 function submitExpenseCategoryForm() {
     const form = document.getElementById('expenseCategoryForm');
@@ -4668,6 +4159,7 @@ function submitSectionTypeForm() {
 
     fetch('{{ route("settings.category.section-type.store") }}', {
         method: 'POST',
+        headers: { 'Accept': 'application/json' },
         body: formData
     })
     .then(response => response.json())
@@ -4706,6 +4198,8 @@ function submitEditSectionTypeForm() {
     formData.append('name', alpine.editSectionTypeForm.name);
     formData.append('description', alpine.editSectionTypeForm.description);
     formData.append('status', alpine.editSectionTypeForm.status);
+    // Tell the server the lists were sent, so removing every row is saved too.
+    formData.append('lists_sent', '1');
 
     // Add documents data
     alpine.editSectionTypeForm.documents.forEach((doc, index) => {
@@ -4745,6 +4239,7 @@ function submitEditSectionTypeForm() {
 
     fetch(`/settings/category/section-type/${sectionTypeId}`, {
         method: 'POST',
+        headers: { 'Accept': 'application/json' },
         body: formData
     })
     .then(response => response.json())

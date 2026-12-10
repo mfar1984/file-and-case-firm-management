@@ -10,6 +10,10 @@ use Spatie\Activitylog\LogOptions;
 
 class CaseTimeline extends Model
 {
+    /** Metadata keys the timeline forms edit or set themselves; any other key is an extra detail added by hand. */
+    public const STANDARD_METADATA = ['location', 'created_by_user', 'priority', 'case_type', 'case_number', 'judge_name',
+        'filing_date', 'court_location', 'hearing_type', 'parties_notified', 'add_to_calendar', 'reminder'];
+
     use HasFactory, LogsActivity, HasFirmScope;
 
     protected static function booted(): void

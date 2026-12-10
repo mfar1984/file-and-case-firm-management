@@ -803,77 +803,6 @@
     </div>
 </div>
 
-<!-- Add Document Modal -->
-<div x-data="{ open: false }" 
-     @open-modal.window="if ($event.detail === 'add-document') open = true"
-     @close-modal.window="open = false"
-     x-show="open" 
-     x-cloak
-     class="modal-overlay" 
-     style="display: none;">
-    <div class="contents">
-        <div class="hidden" aria-hidden="true">
-            <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
-        </div>
-        
-        <div class="modal-panel max-w-lg" style="border-radius: 2px !important;">
-            <div class="">
-                <div class="">
-                    <div class="hidden" style="border-radius: 2px !important;">
-                        <span class="material-icons text-purple-600">upload_file</span>
-                    </div>
-                    <div class="">
-                        <div class="modal-header"><h3 class="modal-title">Add New Document</h3><button type="button" class="modal-close" @click="open = false" aria-label="Close"><span class="material-icons">close</span></button></div>
-                        
-                        <form class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Document Title *</label>
-                                <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="e.g., Court Filing Document" required style="border-radius: 2px !important;">
-                            </div>
-                            
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Document Type *</label>
-                                <select class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-purple-500" required style="border-radius: 2px !important;">
-                                    <option value="">Select Type</option>
-                                    <option value="contract">Contract</option>
-                                    <option value="court_filing">Court Filing</option>
-                                    <option value="evidence">Evidence</option>
-                                    <option value="correspondence">Correspondence</option>
-                                    <option value="invoice">Invoice</option>
-                                    <option value="other">Other</option>
-                                </select>
-                            </div>
-                            
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Upload File *</label>
-                                <div class="border-2 border-dashed border-gray-300 rounded-sm p-4 text-center" style="border-radius: 2px !important;">
-                                    <span class="material-icons text-gray-400 text-2xl mb-2">cloud_upload</span>
-                                    <p class="text-xs text-gray-500">Click to upload or drag and drop</p>
-                                    <p class="text-xs text-gray-400 mt-1">PDF, DOC, DOCX, JPG, PNG (max 10MB)</p>
-                                    <input type="file" class="hidden" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                                </div>
-                            </div>
-                            
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Description</label>
-                                <textarea class="w-full px-3 py-2 border border-gray-300 rounded-sm text-xs focus:outline-none focus:ring-2 focus:ring-purple-500" rows="3" placeholder="Enter document description" style="border-radius: 2px !important;"></textarea>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer flex-row-reverse justify-start">
-                <button type="button" class="btn btn-primary" style="border-radius: 2px !important;">
-                    Upload Document
-                </button>
-                <button @click="open = false" type="button" class="btn btn-secondary" style="border-radius: 2px !important; ">
-                    Cancel
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <!-- Add Timeline Event Modal -->
 <div x-data="{ 
     open: false,
@@ -1453,7 +1382,7 @@
                                             </a>
                                             @endcan
                                             @can('checkout-files')
-                                            <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-1 bg-purple-50 rounded-sm hover:bg-purple-100 border border-purple-100" title="Change Status" style="border-radius: 2px !important;">
+                                            <button onclick="openStatusModal({{ $file->id }}, @js($file->status), @js($file->taken_by), @js($file->purpose), @js($file->expected_return?->format('Y-m-d')), @js($file->rack_location))" class="p-1 bg-purple-50 rounded-sm hover:bg-purple-100 border border-purple-100" title="Change Status" style="border-radius: 2px !important;">
                                                 <span class="material-icons text-purple-600 text-xs">swap_horiz</span>
                                             </button>
                                             @endcan
@@ -1550,7 +1479,7 @@ function editTimelineModal{{ $event->id }}() {
             event_date: {{ Js::from($event->event_date ? $event->event_date->format('Y-m-d') : '') }},
             event_time: {{ Js::from($event->event_date ? $event->event_date->format('H:i') : '') }},
             description: {{ Js::from($event->description ?? '') }},
-            location: {{ Js::from($event->location ?? '') }},
+            location: {{ Js::from($event->metadata['location'] ?? '') }},
             add_to_calendar: {{ Js::from(isset($event->metadata['add_to_calendar']) ? (bool)$event->metadata['add_to_calendar'] : false) }},
             reminder: {{ Js::from($event->metadata['reminder'] ?? '') }},
             status: {{ Js::from($event->status ?? '') }},
@@ -1562,7 +1491,8 @@ function editTimelineModal{{ $event->id }}() {
             court_location: {{ Js::from($event->metadata['court_location'] ?? '') }},
             hearing_type: {{ Js::from($event->metadata['hearing_type'] ?? '') }},
             parties_notified: {{ Js::from($event->metadata['parties_notified'] ?? '') }},
-            custom_metadata: []
+            // Extra details added by hand earlier, so saving keeps them.
+            custom_metadata: {{ Js::from(collect($event->metadata ?? [])->except(\App\Models\CaseTimeline::STANDARD_METADATA)->map(fn ($v, $k) => ['key' => $k, 'value' => is_scalar($v) ? (string) $v : json_encode($v)])->values()) }}
         },
         isSubmitting: false
     }
@@ -1856,113 +1786,6 @@ function autoFillCurrentCase() {
 
     // Show success message
     alert('Current case data has been auto-filled!');
-}
-
-// Edit Timeline Event Function
-function submitEditTimelineEvent(eventId) {
-    // Get the specific edit timeline modal
-    const modal = document.getElementById(`edit-timeline-modal-${eventId}`);
-    if (!modal) {
-        console.error('Modal not found for event ID:', eventId);
-        return;
-    }
-
-    // Get Alpine.js data properly
-    let alpine;
-    try {
-        alpine = modal._x_dataStack ? modal._x_dataStack[0] : null;
-        if (!alpine && window.Alpine) {
-            // Try alternative method
-            alpine = window.Alpine.$data(modal);
-        }
-    } catch (e) {
-        console.error('Error accessing Alpine.js data:', e);
-    }
-
-    if (!alpine) {
-        console.error('Alpine.js data not found for modal:', eventId);
-        alert('Error: Could not access form data. Please refresh the page and try again.');
-        return;
-    }
-
-    if (alpine.isSubmitting) return;
-
-    // Validate required fields
-    if (!alpine.timelineData.title || !alpine.timelineData.event_type || !alpine.timelineData.event_date || !alpine.timelineData.status) {
-        alert('Please fill in all required fields (Title, Event Type, Event Date, and Status)');
-        return;
-    }
-
-    alpine.isSubmitting = true;
-
-    // Get form data
-    const formData = new FormData();
-    formData.append('title', alpine.timelineData.title);
-    formData.append('event_type', alpine.timelineData.event_type);
-    formData.append('event_date', alpine.timelineData.event_date);
-    formData.append('event_time', alpine.timelineData.event_time || '');
-    formData.append('description', alpine.timelineData.description || '');
-    formData.append('location', alpine.timelineData.location || '');
-    formData.append('status', alpine.timelineData.status || '');
-    formData.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
-    formData.append('_method', 'PUT');
-
-    // Append metadata fields
-    formData.append('priority', alpine.timelineData.priority || '');
-    formData.append('case_type', alpine.timelineData.case_type || '');
-    formData.append('case_number', alpine.timelineData.case_number || '');
-    formData.append('judge_name', alpine.timelineData.judge_name || '');
-    formData.append('filing_date', alpine.timelineData.filing_date || '');
-    formData.append('court_location', alpine.timelineData.court_location || '');
-    formData.append('hearing_type', alpine.timelineData.hearing_type || '');
-    formData.append('parties_notified', alpine.timelineData.parties_notified || '');
-
-    // Append custom metadata
-    alpine.timelineData.custom_metadata.forEach(meta => {
-        if (meta.key && meta.value) {
-            formData.append(`custom_metadata[${meta.key}]`, meta.value);
-        }
-    });
-
-
-
-    // Submit to backend
-    fetch(`/case/{{ $case->id }}/timeline/${eventId}`, {
-        method: 'POST',
-        body: formData,
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => {
-        console.log('Response status:', response.status);
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json();
-    })
-    .then(data => {
-        console.log('Response data:', data);
-        if (data.success) {
-            // Show success message
-            alert('Timeline event updated successfully!');
-
-            // Close modal
-            alpine.open = false;
-
-            // Reload page to show updated timeline event
-            window.location.reload();
-        } else {
-            alert('Error: ' + (data.message || 'Unknown error occurred'));
-        }
-    })
-    .catch(error => {
-        console.error('Fetch error:', error);
-        alert('Failed to update timeline event. Please check console for details.');
-    })
-    .finally(() => {
-        alpine.isSubmitting = false;
-    });
 }
 
 // Alternative approach using Alpine context directly

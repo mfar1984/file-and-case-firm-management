@@ -17,10 +17,12 @@
                     <p class="text-xs text-gray-500 mt-1 ml-8">Manage payee information for payment vouchers.</p>
                 </div>
                 
+                @can('manage-firm-settings')
                 <button onclick="openAddModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium">
                     <span class="material-icons text-sm mr-1">add</span>
                     Add Payee
                 </button>
+                @endcan
             </div>
         </div>
         
@@ -53,8 +55,10 @@
                             </span>
                         </td>
                         <td class="py-3 px-4 text-center">
+                            @can('manage-firm-settings')
                             <button onclick="editPayee({{ $payee->id }})" class="text-blue-600 hover:text-blue-800 mr-2">Edit</button>
                             <button onclick="deletePayee({{ $payee->id }})" class="text-red-600 hover:text-red-800">Delete</button>
+                            @endcan
                         </td>
                     </tr>
                     @endforeach
@@ -78,6 +82,7 @@ async function deletePayee(id) {
         fetch(`/settings/payee/${id}`, {
             method: 'DELETE',
             headers: {
+                'Accept': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
             }
         })

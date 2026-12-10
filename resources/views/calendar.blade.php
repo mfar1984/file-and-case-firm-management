@@ -1193,12 +1193,18 @@ document.addEventListener('DOMContentLoaded', function() {
         showToast('Double-clicked to create event. Fill in the details!', 'info');
     }
 
+    // Wall-clock "YYYY-MM-DDTHH:mm:ss" in the browser's time, as the forms send it.
+    function localDateTime(d) {
+        const p = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
     // Update event date/time via drag & drop or resize
     function updateEventDateTime(event) {
         const eventData = {
             title: event.title,
-            start_date: event.start.toISOString(),
-            end_date: event.end.toISOString(),
+            start_date: localDateTime(event.start),
+            end_date: localDateTime(event.end || event.start),
             description: event.extendedProps.description || '',
             location: event.extendedProps.location || '',
             category: event.extendedProps.category || 'other',

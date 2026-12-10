@@ -164,7 +164,7 @@
                                                 </button>
                                             @endcan
                                             @can('checkout-files')
-                                            <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-0.5 text-purple-600 hover:text-purple-700" title="Change Status">
+                                            <button onclick="openStatusModal({{ $file->id }}, @js($file->status), @js($file->taken_by), @js($file->purpose), @js($file->expected_return?->format('Y-m-d')), @js($file->rack_location))" class="p-0.5 text-purple-600 hover:text-purple-700" title="Change Status">
                                                 <span class="material-icons text-base">swap_horiz</span>
                                             </button>
                                             @endcan
@@ -299,7 +299,7 @@
                                 </a>
                                 @endcan
                                 @can('checkout-files')
-                                <button onclick="openStatusModal({{ $file->id }}, '{{ $file->status }}', '{{ $file->taken_by }}', '{{ $file->purpose }}', '{{ $file->expected_return }}', '{{ $file->rack_location }}')" class="p-2 bg-purple-50 rounded hover:bg-purple-100 border border-purple-100">
+                                <button onclick="openStatusModal({{ $file->id }}, @js($file->status), @js($file->taken_by), @js($file->purpose), @js($file->expected_return?->format('Y-m-d')), @js($file->rack_location))" class="p-2 bg-purple-50 rounded hover:bg-purple-100 border border-purple-100">
                                     <span class="material-icons text-purple-600 text-sm">swap_horiz</span>
                                 </button>
                                 @endcan

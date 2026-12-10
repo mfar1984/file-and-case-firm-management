@@ -516,30 +516,6 @@ function exportLogs() {
 
 async function clearAllLogs() {
     if (await appConfirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
-        fetch('/settings/log/clear', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                showNotification('All activity logs have been cleared successfully', 'success');
-                loadActivityLogs();
-            } else {
-                showNotification('Failed to clear logs: ' + data.message, 'error');
-            }
-        })
-        .catch(error => {
-            showNotification('Error clearing logs: ' + error.message, 'error');
-        });
-    }
-}
-
-async function clearAllLogs() {
-    if (await appConfirm('Are you sure you want to clear all activity logs? This action cannot be undone.')) {
         fetch('{{ route("settings.log.clear") }}', {
             method: 'DELETE',
             headers: {

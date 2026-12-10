@@ -762,14 +762,14 @@
             setInterval(() => {
                 // Refresh desktop notifications
                 const container = document.getElementById('notification-container');
-                if (container && container.__x) {
-                    container.__x.$data.loadNotifications();
+                if (container && window.Alpine) {
+                    Alpine.$data(container).loadNotifications?.();
                 }
 
                 // Refresh mobile notifications
                 const mobileContainer = document.getElementById('mobile-notification-container');
-                if (mobileContainer && mobileContainer.__x) {
-                    mobileContainer.__x.$data.loadNotifications();
+                if (mobileContainer && window.Alpine) {
+                    Alpine.$data(mobileContainer).loadNotifications?.();
                 }
             }, 30000);
 
@@ -778,14 +778,14 @@
                 if (!document.hidden) {
                     // Refresh desktop notifications
                     const container = document.getElementById('notification-container');
-                    if (container && container.__x) {
-                        container.__x.$data.loadNotifications();
+                    if (container && window.Alpine) {
+                        Alpine.$data(container).loadNotifications?.();
                     }
 
                     // Refresh mobile notifications
                     const mobileContainer = document.getElementById('mobile-notification-container');
-                    if (mobileContainer && mobileContainer.__x) {
-                        mobileContainer.__x.$data.loadNotifications();
+                    if (mobileContainer && window.Alpine) {
+                        Alpine.$data(mobileContainer).loadNotifications?.();
                     }
                 }
             });
@@ -794,14 +794,14 @@
             window.markAllAsRead = function() {
                 // Mark all read for desktop
                 const container = document.getElementById('notification-container');
-                if (container && container.__x) {
-                    container.__x.$data.markAllAsRead();
+                if (container && window.Alpine) {
+                    Alpine.$data(container).markAllAsRead?.();
                 }
 
                 // Mark all read for mobile
                 const mobileContainer = document.getElementById('mobile-notification-container');
-                if (mobileContainer && mobileContainer.__x) {
-                    mobileContainer.__x.$data.markAllAsRead();
+                if (mobileContainer && window.Alpine) {
+                    Alpine.$data(mobileContainer).markAllAsRead?.();
                 }
             };
         </script>

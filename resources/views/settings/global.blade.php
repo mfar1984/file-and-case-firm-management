@@ -429,17 +429,17 @@
                     smtp_port: 587,
                     email_username: '',
                     email_password: '',
+                    has_password: false,
                     from_name: '',
                     from_email: '',
                     encryption: true,
-                    notify_new_cases: true,
-                    notify_document_uploads: true,
-                    notify_case_status: true,
-                    notify_maintenance: false
+                    notify_client_case_opened: false,
+                    notify_client_case_status: false,
+                    notify_client_documents: false,
+                    notify_client_invoices: false
                 },
                 async saveEmailSettings() {
                     this.loading = true;
-                    console.log('Saving email settings:', this.formData);
 
                     try {
                         const response = await fetch('/settings/email', {
@@ -492,14 +492,15 @@
                         formData.smtp_host = data.smtp_host || '';
                         formData.smtp_port = data.smtp_port || 587;
                         formData.email_username = data.email_username || '';
-                        formData.email_password = data.email_password || '';
+                        formData.email_password = '';
+                        formData.has_password = Boolean(data.has_password);
                         formData.from_name = data.from_name || '';
                         formData.from_email = data.from_email || '';
                         formData.encryption = data.encryption !== undefined ? Boolean(data.encryption) : true;
-                        formData.notify_new_cases = data.notify_new_cases !== undefined ? Boolean(data.notify_new_cases) : true;
-                        formData.notify_document_uploads = data.notify_document_uploads !== undefined ? Boolean(data.notify_document_uploads) : true;
-                        formData.notify_case_status = data.notify_case_status !== undefined ? Boolean(data.notify_case_status) : true;
-                        formData.notify_maintenance = data.notify_maintenance !== undefined ? Boolean(data.notify_maintenance) : false;
+                        formData.notify_client_case_opened = Boolean(data.notify_client_case_opened);
+                        formData.notify_client_case_status = Boolean(data.notify_client_case_status);
+                        formData.notify_client_documents = Boolean(data.notify_client_documents);
+                        formData.notify_client_invoices = Boolean(data.notify_client_invoices);
                     }
                 })
                 .catch(error => {
@@ -519,12 +520,12 @@
 
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Email Username</label>
-                        <input type="email" x-model="formData.email_username" placeholder="Enter email username" autocomplete="username" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <input type="text" x-model="formData.email_username" placeholder="Enter SMTP username" autocomplete="username" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
 
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-2">Email Password</label>
-                        <input type="password" x-model="formData.email_password" placeholder="Enter email password" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" autocomplete="current-password">
+                        <input type="password" x-model="formData.email_password" :placeholder="formData.has_password ? 'Saved. Leave blank to keep it' : 'Enter email password'" class="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" autocomplete="new-password">
                     </div>
 
                     <div>
@@ -539,27 +540,24 @@
                 </div>
 
                 <div class="border-t border-gray-200 pt-4">
-                    <h3 class="text-sm font-medium text-gray-800 mb-3">Email Notifications</h3>
+                    <h3 class="text-sm font-medium text-gray-800 mb-1">Client email notifications</h3>
+                    <p class="text-[11px] text-gray-500 mb-3">Emails go to the clients linked to the case (on the side the firm acts for) who have a valid email address. They name the case reference and what happened, never the case details. Each is logged on the case.</p>
                     <div class="space-y-2">
-                        <label class="flex items-center">
-                            <input type="checkbox" x-model="formData.notify_new_cases" class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                            <span class="ml-2 text-xs text-gray-700">New case assignments</span>
+                        <label class="flex items-start">
+                            <input type="checkbox" x-model="formData.notify_client_case_opened" class="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                            <span class="ml-2 text-xs text-gray-700">A case file is opened for the client <span class="text-gray-400">(gives the case reference)</span></span>
                         </label>
-                        <label class="flex items-center">
-                            <input type="checkbox" x-model="formData.notify_document_uploads" class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                            <span class="ml-2 text-xs text-gray-700">Document uploads</span>
+                        <label class="flex items-start">
+                            <input type="checkbox" x-model="formData.notify_client_case_status" class="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                            <span class="ml-2 text-xs text-gray-700">The case status changes, including when the case is closed</span>
                         </label>
-                        <label class="flex items-center">
-                            <input type="checkbox" x-model="formData.notify_case_status" class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                            <span class="ml-2 text-xs text-gray-700">Case status updates</span>
+                        <label class="flex items-start">
+                            <input type="checkbox" x-model="formData.notify_client_documents" class="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                            <span class="ml-2 text-xs text-gray-700">A document is shared with the client in the portal <span class="text-gray-400">(only clients with portal access)</span></span>
                         </label>
-                        <label class="flex items-center">
-                            <input type="checkbox" x-model="formData.notify_maintenance" class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                            <span class="ml-2 text-xs text-gray-700">System maintenance alerts</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="checkbox" x-model="formData.notify_user_accounts" class="rounded border-gray-300 text-purple-600 focus:ring-purple-500">
-                            <span class="ml-2 text-xs text-gray-700">User account creation notifications</span>
+                        <label class="flex items-start">
+                            <input type="checkbox" x-model="formData.notify_client_invoices" class="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+                            <span class="ml-2 text-xs text-gray-700">A tax invoice is marked as sent <span class="text-gray-400">(to the invoice's customer email, or the case's clients)</span></span>
                         </label>
                     </div>
                 </div>

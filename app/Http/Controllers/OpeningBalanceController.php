@@ -89,7 +89,7 @@ class OpeningBalanceController extends Controller
             $openingBalance = OpeningBalance::findOrFail($id);
 
             $validator = Validator::make($request->all(), [
-                'bank_code' => 'required|string|max:20|unique:opening_balances,bank_code,' . $id,
+                'bank_code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('opening_balances', 'bank_code')->ignore($openingBalance->id)->where('firm_id', $openingBalance->firm_id)],
                 'bank_name' => 'required|string|max:255',
                 'currency' => 'required|string|max:10',
                 'debit' => 'nullable|numeric|min:0',

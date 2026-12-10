@@ -1062,13 +1062,15 @@ class CategoryController extends Controller
                 'status' => $request->status,
             ]);
 
-            // Update documents - delete existing and create new ones
-            if ($request->has('documents')) {
+            // Update documents - delete existing and create new ones. With
+            // lists_sent, a missing list means every row was removed.
+            $listsSent = $request->boolean('lists_sent');
+            if ($request->has('documents') || $listsSent) {
                 // Delete existing documents
                 $sectionType->initiatingDocuments()->delete();
 
                 // Create new documents
-                foreach ($request->documents as $index => $documentData) {
+                foreach ((array) $request->input('documents', []) as $index => $documentData) {
                     if (!empty($documentData['document_name']) && !empty($documentData['document_code'])) {
                         CaseInitiatingDocument::create([
                             'section_type_id' => $sectionType->id,
@@ -1087,13 +1089,13 @@ class CategoryController extends Controller
             // answers stored on every case in this section. Fields are matched
             // by id when sent, otherwise by name; only fields removed from the
             // form are deleted.
-            if ($request->has('custom_fields')) {
+            if ($request->has('custom_fields') || $listsSent) {
                 $existing = $sectionType->customFields()->get();
                 $byId = $existing->keyBy('id');
                 $byName = $existing->keyBy(fn ($f) => mb_strtolower(trim($f->field_name)));
                 $keep = [];
 
-                foreach ($request->custom_fields as $index => $fieldData) {
+                foreach ((array) $request->input('custom_fields', []) as $index => $fieldData) {
                     if (empty($fieldData['field_name']) || empty($fieldData['field_type'])) {
                         continue;
                     }

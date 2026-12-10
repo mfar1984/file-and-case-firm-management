@@ -156,8 +156,21 @@ class FileManagementController extends Controller
             }
         }
 
+        if ($uploadedFiles && $request->boolean('shared_with_client')) {
+            $this->notifyClientsOfShared($uploadedFiles[0], count($uploadedFiles));
+        }
+
         return redirect()->route('file-management.index')
             ->with('success', count($uploadedFiles) . ' file(s) uploaded successfully.');
+    }
+
+    /** Email the case's clients that documents were shared with them (when the firm has this on). */
+    private function notifyClientsOfShared(CaseFile $file, int $count): void
+    {
+        $case = \App\Models\CourtCase::withoutGlobalScopes()->where('firm_id', $file->firm_id)->where('case_number', $file->case_ref)->first();
+        if ($case) {
+            app(\App\Services\ClientNotifier::class)->documentsShared($case, $count);
+        }
     }
 
     /**
@@ -300,6 +313,10 @@ class FileManagementController extends Controller
             ->withProperties(['ip' => request()->ip(), 'case_ref' => $newFile->case_ref, 'version' => $newFile->version])
             ->log("Version {$newFile->version} of {$newFile->file_name} uploaded for case {$newFile->case_ref}");
 
+        if ($newFile->shared_with_client) {
+            $this->notifyClientsOfShared($newFile, 1);
+        }
+
         return back()->with('success', "Version {$newFile->version} uploaded. Earlier versions are kept in the history.");
     }
 
@@ -310,6 +327,7 @@ class FileManagementController extends Controller
     {
         $file = CaseFile::findOrFail($id);
         $shared = $request->boolean('shared_with_client');
+        $wasShared = (bool) $file->shared_with_client;
 
         CaseFile::withoutGlobalScope(\App\Scopes\FirmScope::class)
             ->where('firm_id', $file->firm_id)
@@ -321,6 +339,10 @@ class FileManagementController extends Controller
             ->causedBy(auth()->user())
             ->withProperties(['ip' => request()->ip(), 'case_ref' => $file->case_ref, 'shared_with_client' => $shared])
             ->log(($shared ? 'Shared ' : 'Stopped sharing ')."{$file->file_name} with the client (case {$file->case_ref})");
+
+        if ($shared && ! $wasShared) {
+            $this->notifyClientsOfShared($file, 1);
+        }
 
         return back()->with('success', $shared
             ? "{$file->file_name} is now visible to the client in the client portal."
@@ -373,6 +395,11 @@ class FileManagementController extends Controller
 
         // Delete database record
         $file->delete();
+
+        // The Edit Case page deletes with fetch(): answer it with JSON, not a redirect.
+        if (request()->expectsJson()) {
+            return response()->json(['success' => true, 'message' => 'File deleted successfully.']);
+        }
 
         return back()->with('success', 'File deleted successfully.');
     }

@@ -148,7 +148,7 @@ class TaxInvoiceController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'case_id' => 'nullable|integer|exists:cases,id',
+            'case_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('cases', 'id')->where('firm_id', session('current_firm_id') ?? auth()->user()->firm_id)],
             'quotation_id' => 'nullable|integer|exists:quotations,id',
             'invoice_date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:invoice_date',
@@ -444,7 +444,7 @@ class TaxInvoiceController extends Controller
         }
         
         $validated = $request->validate([
-            'case_id' => 'nullable|integer|exists:cases,id',
+            'case_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('cases', 'id')->where('firm_id', $taxInvoice->firm_id)],
             'quotation_id' => 'nullable|integer|exists:quotations,id',
             'invoice_date' => 'required|date',
             'due_date' => 'required|date|after_or_equal:invoice_date',
@@ -630,6 +630,8 @@ class TaxInvoiceController extends Controller
         
         if ($taxInvoice->status === 'draft') {
             $taxInvoice->update(['status' => 'sent']);
+            // Email the customer that the invoice was issued (when the firm has this on).
+            app(\App\Services\ClientNotifier::class)->invoiceIssued($taxInvoice);
             return response()->json(['success' => true, 'message' => 'Tax invoice sent successfully']);
         }
         
