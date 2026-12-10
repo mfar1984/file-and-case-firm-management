@@ -391,6 +391,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/settings/category/type/{id}', [CategoryController::class, 'updateType'])->name('settings.category.type.update');
         Route::delete('/settings/category/type/{id}', [CategoryController::class, 'destroyType'])->name('settings.category.type.destroy');
 
+        Route::post('/settings/category/uom', [CategoryController::class, 'storeUom'])->name('settings.category.uom.store');
+        Route::put('/settings/category/uom/{id}', [CategoryController::class, 'updateUom'])->name('settings.category.uom.update');
+        Route::delete('/settings/category/uom/{id}', [CategoryController::class, 'destroyUom'])->name('settings.category.uom.destroy');
+
         Route::post('/settings/category/tax-category', [CategoryController::class, 'storeTaxCategory'])->name('settings.category.tax-category.store');
         Route::put('/settings/category/tax-category/{id}', [CategoryController::class, 'updateTaxCategory'])->name('settings.category.tax-category.update');
         Route::delete('/settings/category/tax-category/{id}', [CategoryController::class, 'destroyTaxCategory'])->name('settings.category.tax-category.destroy');

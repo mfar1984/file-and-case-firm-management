@@ -5,6 +5,7 @@
 @endsection
 
 @section('content')
+@php $uomKeep = array_merge(['lot'], isset($preQuotation) ? $preQuotation->items->pluck('uom')->all() : []); @endphp
 <style>
 /* Hide number input spinners for all browsers */
 input[type='number']::-webkit-outer-spin-button,
@@ -223,14 +224,7 @@ input[type='number'] {
                                     </template>
                                     <template x-if="item.type !== 'title'">
                                         <td class="px-1 mx-1 py-3 text-center">
-                                            <select x-model="item.uom" class="w-16 px-1 mx-1 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-left">
-                                                <option value="lot">lot</option>
-                                                <option value="unit">unit</option>
-                                                <option value="hour">hour</option>
-                                                <option value="day">day</option>
-                                                <option value="week">week</option>
-                                                <option value="month">month</option>
-                                            </select>
+                                            <select x-model="item.uom" class="w-16 px-1 mx-1 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 text-left">@include('partials.uom-options', ['keep' => $uomKeep])</select>
                                         </td>
                                     </template>
                                     <template x-if="item.type !== 'title'">
@@ -309,14 +303,7 @@ input[type='number'] {
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-700 mb-1">UOM</label>
-                                            <select x-model="item.uom" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
-                                                <option value="lot">lot</option>
-                                                <option value="unit">unit</option>
-                                                <option value="hour">hour</option>
-                                                <option value="day">day</option>
-                                                <option value="week">week</option>
-                                                <option value="month">month</option>
-                                            </select>
+                                            <select x-model="item.uom" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">@include('partials.uom-options', ['keep' => $uomKeep])</select>
                                         </div>
                                     </div>
 

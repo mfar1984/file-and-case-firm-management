@@ -23,6 +23,7 @@ class FirmReferenceData
         'expense_categories',
         'event_statuses',
         'tax_categories',
+        'units_of_measure',
     ];
 
     /** @return array<string,int> rows copied per table */

@@ -787,6 +787,7 @@
         ['id' => 'expense-categories', 'label' => 'Expense Categories', 'icon' => 'receipt_long'],
         ['id' => 'section-types', 'label' => 'Section Types', 'icon' => 'account_tree'],
         ['id' => 'tax-categories', 'label' => 'Tax Category', 'icon' => 'percent'],
+        ['id' => 'uom', 'label' => 'UOM', 'icon' => 'straighten'],
         ['id' => 'case-statuses', 'label' => 'Category Status', 'icon' => 'flag'],
         ['id' => 'file-types', 'label' => 'File Type', 'icon' => 'folder'],
         ['id' => 'specializations', 'label' => 'Specialization', 'icon' => 'workspace_premium'],
@@ -1663,6 +1664,100 @@
     </div>
 
     <!-- Tax Category Section -->
+    {{-- Units of measure offered on quotation, tax invoice, bill and voucher lines. --}}
+    <div x-show="tab === 'uom'" x-cloak role="tabpanel" class="bg-white !m-0" x-data="uomManager(@js($uoms->map->only(['id', 'code', 'description', 'sort_order', 'status'])->values()))">
+        <div class="p-4 md:p-6 border-b border-gray-200">
+            <div class="flex flex-col md:flex-row md:justify-between md:items-start">
+                <div class="mb-4 md:mb-0">
+                    <div class="flex items-center">
+                        <span class="material-icons mr-2 text-blue-600">straighten</span>
+                        <h1 class="text-lg md:text-xl font-bold text-gray-800 text-[14px]">Unit of Measure (UOM)</h1>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1 ml-8 text-[11px]">The units offered on quotation, tax invoice, bill and voucher lines (lot, hour, copy, ...). Inactive units are hidden from new lines; documents keep the unit they were saved with.</p>
+                </div>
+                <button type="button" @click="openNew()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 md:px-3 md:py-1 rounded-md text-sm md:text-xs font-medium flex items-center justify-center w-full md:w-auto">
+                    <span class="material-icons text-xs mr-1">add</span>
+                    Add UOM
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4 md:p-6">
+            <div class="overflow-x-auto border border-gray-200 rounded">
+                <table class="min-w-full border-collapse">
+                    <thead>
+                        <tr class="bg-primary-light text-white uppercase text-xs">
+                            <th class="py-3 px-4 text-left">UOM</th>
+                            <th class="py-3 px-4 text-left">Description</th>
+                            <th class="py-3 px-4 text-left">Order</th>
+                            <th class="py-3 px-4 text-left">Status</th>
+                            <th class="py-3 px-4 text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="u in rows" :key="u.id">
+                            <tr class="hover:bg-gray-50">
+                                <td class="py-1 px-4 text-[11px] font-medium" x-text="u.code"></td>
+                                <td class="py-1 px-4 text-[11px]" x-text="u.description || '-'"></td>
+                                <td class="py-1 px-4 text-[11px]" x-text="u.sort_order"></td>
+                                <td class="py-1 px-4 text-[11px]">
+                                    <span class="inline-block px-1.5 py-0.5 rounded-full text-[10px]" :class="u.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'" x-text="u.status === 'active' ? 'Active' : 'Inactive'"></span>
+                                </td>
+                                <td class="py-1 px-4">
+                                    <div class="flex justify-center space-x-1 items-center">
+                                        <button type="button" @click="openEdit(u)" class="p-0.5 text-yellow-600 hover:text-yellow-700" title="Edit"><span class="material-icons text-base">edit</span></button>
+                                        <button type="button" @click="remove(u)" class="p-0.5 text-red-600 hover:text-red-700" title="Delete"><span class="material-icons text-base">delete</span></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="rows.length === 0">
+                            <td colspan="5" class="py-6 text-center text-xs text-gray-500">No units yet. Add one to use it on document lines.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div x-show="open" x-cloak class="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" @keydown.escape.window="open = false">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md" @click.outside="open = false">
+                <div class="px-5 py-3 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="text-sm font-semibold text-gray-800" x-text="form.id ? 'Edit UOM' : 'Add UOM'"></h3>
+                    <button type="button" @click="open = false" class="text-gray-400 hover:text-gray-600"><span class="material-icons text-base">close</span></button>
+                </div>
+                <form @submit.prevent="save()" class="p-5 space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">UOM *</label>
+                        <input type="text" x-model="form.code" maxlength="32" required placeholder="e.g. copy" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        <p class="text-[10px] text-gray-500 mt-1">Shown in the line's UOM dropdown and printed on the document.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Description</label>
+                        <input type="text" x-model="form.description" maxlength="255" placeholder="e.g. Per copy of a document" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Order</label>
+                            <input type="number" x-model.number="form.sort_order" min="0" max="9999" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Status *</label>
+                            <select x-model="form.status" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p x-show="error" x-text="error" class="text-xs text-red-600"></p>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="open = false" class="px-3 py-1.5 text-xs border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
+                        <button type="submit" :disabled="busy" class="px-3 py-1.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50" x-text="busy ? 'Saving...' : 'Save'"></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div x-show="tab === 'tax-categories'" x-cloak role="tabpanel" class="bg-white rounded shadow-md border border-gray-300 !m-0 !rounded-none !border-0 !shadow-none mb-6">
         <div class="p-4 md:p-6 border-b border-gray-200">
             <div class="flex flex-col md:flex-row md:justify-between md:items-start">
@@ -4031,6 +4126,73 @@ AADK - Agensi Anti Dadah Kebangsaan Daerah Jelebu"></textarea>
 </div>
 
 <script>
+// UOM tab: list, add, edit and delete without reloading the page.
+function uomManager(initial) {
+    const blank = { id: null, code: '', description: '', sort_order: 0, status: 'active' };
+    return {
+        rows: initial,
+        open: false,
+        busy: false,
+        error: '',
+        form: { ...blank },
+        sort() {
+            this.rows.sort((a, b) => (a.sort_order - b.sort_order) || a.code.localeCompare(b.code));
+        },
+        openNew() {
+            const next = this.rows.reduce((m, r) => Math.max(m, r.sort_order || 0), 0) + 10;
+            this.form = { ...blank, sort_order: next };
+            this.error = '';
+            this.open = true;
+        },
+        openEdit(u) {
+            this.form = { ...u, description: u.description || '' };
+            this.error = '';
+            this.open = true;
+        },
+        async request(url, method, body) {
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                body: body ? JSON.stringify(body) : undefined,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) {
+                const first = data.errors ? Object.values(data.errors)[0][0] : null;
+                throw new Error(first || data.message || 'Could not save. Please try again.');
+            }
+            return data;
+        },
+        async save() {
+            this.busy = true;
+            this.error = '';
+            const body = { code: this.form.code, description: this.form.description, sort_order: this.form.sort_order, status: this.form.status };
+            try {
+                const data = this.form.id
+                    ? await this.request(@js(url('/settings/category/uom')) + '/' + this.form.id, 'PUT', body)
+                    : await this.request(@js(route('settings.category.uom.store')), 'POST', body);
+                const row = (({ id, code, description, sort_order, status }) => ({ id, code, description, sort_order, status }))(data.data);
+                const i = this.rows.findIndex(r => r.id === row.id);
+                i >= 0 ? this.rows.splice(i, 1, row) : this.rows.push(row);
+                this.sort();
+                this.open = false;
+            } catch (e) {
+                this.error = e.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async remove(u) {
+            if (!confirm(`Delete UOM "${u.code}"? Documents that already use it keep it.`)) return;
+            try {
+                await this.request(@js(url('/settings/category/uom')) + '/' + u.id, 'DELETE');
+                this.rows = this.rows.filter(r => r.id !== u.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+    };
+}
+
 // The table body of a Category tab, found by the tab's heading.
 function categorySectionTbody(title) {
     for (const h of document.querySelectorAll('[role=tabpanel] h1, [role=tabpanel] h2')) {

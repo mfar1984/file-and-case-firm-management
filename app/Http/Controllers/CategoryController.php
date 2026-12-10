@@ -62,7 +62,69 @@ class CategoryController extends Controller
             });
         }
 
-        return view('settings.category', compact('caseTypes', 'taxCategories', 'caseStatuses', 'eventStatuses', 'fileTypes', 'specializations', 'expenseCategories', 'sectionTypes'));
+        $uoms = \App\Models\UnitOfMeasure::forFirm($this->uomFirmId())->ordered()->get();
+
+        return view('settings.category', compact('caseTypes', 'taxCategories', 'caseStatuses', 'eventStatuses', 'fileTypes', 'specializations', 'expenseCategories', 'sectionTypes', 'uoms'));
+    }
+
+    // Units of measure (UOM) for quotation, invoice, bill and voucher lines
+
+    private function uomFirmId(): int
+    {
+        return (int) (session('current_firm_id') ?? auth()->user()->firm_id);
+    }
+
+    private function uomRules(?int $ignoreId = null): array
+    {
+        return [
+            'code' => ['required', 'string', 'max:32', 'regex:/^[\pL\pN][\pL\pN .\/\-]*$/u',
+                \Illuminate\Validation\Rule::unique('units_of_measure', 'code')->where('firm_id', $this->uomFirmId())->ignore($ignoreId)],
+            'description' => 'nullable|string|max:255',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
+            'status' => 'required|in:active,inactive',
+        ];
+    }
+
+    public function storeUom(Request $request)
+    {
+        $request->merge(['code' => trim((string) $request->input('code'))]);
+        $data = $request->validate($this->uomRules());
+        $uom = \App\Models\UnitOfMeasure::create(['sort_order' => (int) ($data['sort_order'] ?? 0)] + $data + ['firm_id' => $this->uomFirmId()]);
+
+        activity()->performedOn($uom)->causedBy(auth()->user())
+            ->withProperties(['ip' => $request->ip(), 'code' => $uom->code])
+            ->log("UOM {$uom->code} created");
+
+        return response()->json(['success' => true, 'message' => "UOM {$uom->code} added.", 'data' => $uom]);
+    }
+
+    public function updateUom(Request $request, $id)
+    {
+        $uom = \App\Models\UnitOfMeasure::forFirm($this->uomFirmId())->findOrFail($id);
+        $request->merge(['code' => trim((string) $request->input('code'))]);
+        $data = $request->validate($this->uomRules($uom->id));
+        $data['sort_order'] = (int) ($data['sort_order'] ?? $uom->sort_order);
+        $old = $uom->code;
+        $uom->update($data);
+
+        activity()->performedOn($uom)->causedBy(auth()->user())
+            ->withProperties(['ip' => $request->ip(), 'old_code' => $old, 'code' => $uom->code])
+            ->log("UOM {$uom->code} updated");
+
+        return response()->json(['success' => true, 'message' => "UOM {$uom->code} updated.", 'data' => $uom]);
+    }
+
+    public function destroyUom($id)
+    {
+        $uom = \App\Models\UnitOfMeasure::forFirm($this->uomFirmId())->findOrFail($id);
+        $uom->delete();
+
+        activity()->causedBy(auth()->user())
+            ->withProperties(['ip' => request()->ip(), 'code' => $uom->code])
+            ->log("UOM {$uom->code} deleted");
+
+        // Lines keep the unit as text, so documents that used it are unchanged.
+        return response()->json(['success' => true, 'message' => "UOM {$uom->code} deleted. Existing documents keep it."]);
     }
 
     // Case Type Methods

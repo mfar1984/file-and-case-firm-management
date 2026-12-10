@@ -5,6 +5,7 @@
 @endsection
 
 @section('content')
+@php $uomKeep = ['unit']; @endphp
 <style>
 /* Hide number input spinners for all browsers */
 input[type='number']::-webkit-outer-spin-button,
@@ -185,15 +186,7 @@ input[type='number'] {
                                         <input type="number" x-model.number="item.qty" step="0.01" min="0.01" class="w-full px-2 py-1 border border-gray-300 rounded text-xs text-center focus:outline-none focus:ring-1 focus:ring-blue-500" required>
                                     </td>
                                     <td class="px-1 mx-1 py-3 text-center">
-                                        <select x-model="item.uom" class="w-full px-2 py-1 border border-gray-300 rounded text-xs text-center focus:outline-none focus:ring-1 focus:ring-blue-500" required>
-                                            <option value="unit">Unit</option>
-                                            <option value="hour">Hour</option>
-                                            <option value="day">Day</option>
-                                            <option value="month">Month</option>
-                                            <option value="lot">Lot</option>
-                                            <option value="piece">Piece</option>
-                                            <option value="set">Set</option>
-                                        </select>
+                                        <select x-model="item.uom" class="w-full px-2 py-1 border border-gray-300 rounded text-xs text-center focus:outline-none focus:ring-1 focus:ring-blue-500" required>@include('partials.uom-options', ['keep' => $uomKeep])</select>
                                     </td>
                                     <td class="px-1 mx-1 py-3 text-center">
                                         <input type="number" x-model.number="item.unit_price" step="0.01" min="0" class="w-full px-2 py-1 border border-gray-300 rounded text-xs text-center focus:outline-none focus:ring-1 focus:ring-blue-500" required>
@@ -246,15 +239,7 @@ input[type='number'] {
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-medium text-gray-700 mb-1">UOM *</label>
-                                    <select x-model="item.uom" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>
-                                        <option value="unit">Unit</option>
-                                        <option value="hour">Hour</option>
-                                        <option value="day">Day</option>
-                                        <option value="month">Month</option>
-                                        <option value="lot">Lot</option>
-                                        <option value="piece">Piece</option>
-                                        <option value="set">Set</option>
-                                    </select>
+                                    <select x-model="item.uom" class="w-full px-3 py-2 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" required>@include('partials.uom-options', ['keep' => $uomKeep])</select>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-medium text-gray-700 mb-1">Unit Price (RM)</label>

@@ -74,6 +74,7 @@ class FirmController extends Controller
         }
         \App\Support\DefaultWorkflowTemplates::install($firm->id);
         \App\Support\DefaultCaseTemplates::install($firm->id);
+        \App\Models\UnitOfMeasure::installDefaults($firm->id); // fills in when none were copied
 
         // Log activity
         activity()
